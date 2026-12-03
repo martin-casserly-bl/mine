@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>UNCLAIMED</title>
+<meta name="color-scheme" content="light">
+<!-- Inter och JetBrains Mono är valfria: utan nätverk faller sidan tillbaka på Helvetica Neue / systemets monospace. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+<style>
+/* ==========================================================================
+   UNCLAIMED – en Useless Machine i Braun / Dieter Rams-anda.
+   En fiskmås stjäl tillbaka knappen. Allt (HTML, CSS, JS) ligger i den här
+   filen. Tider och rörelser finjusterar du i CONFIG längst ner i skriptet,
+   färger och mått i :root här nedanför.
+   ========================================================================== */
+
+:root {
+  /* Palett */
+  --bg: #F4F3EF;            /* varm, matt off-white */
+  --surface: #E8E6E1;       /* subtil ytkontrast */
+  --ink: #1C1C1E;           /* antracit */
+  --ink-dim: rgba(28,28,30,.55);
+  --ink-faint: rgba(28,28,30,.32);
+  --green: #2E7D32;         /* vila (UNCLAIMED) */
+  --orange: #E85D04;        /* aktiv (CLAIMED), klassisk Braun-orange */
+
+  /* Knappen */
+  --size: clamp(150px, 52vw, 210px);
+  --depth: 10px;            /* hur djupt knappen sjunker. Sätts även av JS från CONFIG. */
+  --side: #CFCDC6;          /* knappens "sida" när den är upphöjd */
+
+  --sans: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+
+body {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.app {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 44px; padding: 40px 16px;
+}
+
+.eyebrow {
+  font-size: 11px; font-weight: 600;
+  letter-spacing: .2em; text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+/* --------------------------------------------------------------------------
+   Kronograf
+   -------------------------------------------------------------------------- */
+.chrono { display: grid; gap: 12px; justify-items: center; text-align: center; }
+.time {
+  font-family: var(--mono); font-weight: 500;
+  font-size: clamp(36px, 10vw, 64px);
+  font-variant-numeric: tabular-nums;     /* siffrorna hoppar inte i sidled */
+  letter-spacing: -.01em; line-height: 1;
+  transition: color .2s;
+}
+.time.is-frozen { color: var(--ink-faint); }   /* stoppad medan UNCLAIMED */
+
+/* --------------------------------------------------------------------------
+   Knappen: slät, rund, matt. Inget annat.
+   Skuggan under är själva "höjden": när knappen trycks ner kollapsar den.
+   -------------------------------------------------------------------------- */
+.seat {
+  width: calc(var(--size) + 48px); aspect-ratio: 1; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--surface);
+  box-shadow: inset 0 3px 9px rgba(28,28,30,.13), inset 0 -1px 0 rgba(255,255,255,.85);
+}
+
+.btn {
+  width: var(--size); aspect-ratio: 1; border: 0; padding: 0; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: linear-gradient(180deg, #FDFCFA 0%, #EEECE7 100%);
+  color: var(--ink);
+  font: 600 14px/1 var(--sans); letter-spacing: .16em;
+  cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  box-shadow:
+    0 var(--depth) 0 var(--side),
+    0 calc(var(--depth) + 10px) 22px rgba(28,28,30,.22),
+    inset 0 1px 0 #fff,
+    inset 0 -6px 12px rgba(28,28,30,.05);
+  /* Upp: fjädrande överskjut (y > 1 i cubic-bezier) */
+  transition:
+    transform .45s cubic-bezier(.3, 1.8, .5, 1),
+    box-shadow .45s cubic-bezier(.3, 1.8, .5, 1);
+}
+.btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 10px; }
+.btn.is-down {
+  transform: translateY(var(--depth));
+  box-shadow:
+    0 0 0 var(--side),
+    0 2px 4px rgba(28,28,30,.22),
+    inset 0 1px 0 #fff,
+    inset 0 -3px 8px rgba(28,28,30,.06);
+  /* Ner: snabbt och dämpat */
+  transition: transform .07s ease-out, box-shadow .07s ease-out;
+}
+
+/* LED-pricken i knappen */
+.led {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: var(--green); opacity: .75;
+  box-shadow: 0 0 0 3px rgba(46,125,50,.12);
+  transition: background .12s, box-shadow .12s, opacity .12s;
+}
+body[data-state="claimed"] .led {
+  background: var(--orange); opacity: 1;
+  box-shadow: 0 0 0 3px rgba(232,93,4,.18), 0 0 10px rgba(232,93,4,.55);
+}
+
+/* --------------------------------------------------------------------------
+   Statistik
+   -------------------------------------------------------------------------- */
+.stats { display: flex; gap: 40px; flex-wrap: wrap; justify-content: center; }
+.stat { display: grid; gap: 8px; text-align: center; }
+.stat .val { font: 500 18px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.stat.record .eyebrow { color: var(--orange); }
+.stat.record .val { animation: record 1.2s ease-out 2; }
+@keyframes record { 0%,100% { color: var(--ink); } 40% { color: var(--orange); } }
+
+/* --------------------------------------------------------------------------
+   Mute
+   -------------------------------------------------------------------------- */
+.mute {
+  position: fixed; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right));
+  width: 40px; height: 40px; border: 0; border-radius: 10px; padding: 0;
+  display: grid; place-items: center; cursor: pointer; z-index: 30;
+  background: var(--surface); color: var(--ink-dim);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
+  transition: color .15s;
+}
+.mute:hover { color: var(--ink); }
+.mute:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.mute svg { width: 20px; height: 20px; }
+.mute .off { display: none; }
+.mute[aria-pressed="true"] .on  { display: none; }
+.mute[aria-pressed="true"] .off { display: block; }
+
+/* --------------------------------------------------------------------------
+   Fiskmåsen. Ligger i ett eget lager över sidan. JS styr hela flygvägen via
+   transform (se flyTo). Måsen är ritad vänd åt höger och speglas med scaleX.
+   -------------------------------------------------------------------------- */
+.sky { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 20; }
+.gull {
+  display: none; position: absolute; left: 0; top: 0; width: 140px; height: 90px;
+  transform-origin: 70px 45px; will-change: transform;
+  --flap: .3s;                                   /* vingslagstid, ändras av JS */
+}
+.gull svg { display: block; overflow: visible; }
+.gull .body { fill: #fff; stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; }
+.gull .wing { transform-box: view-box; transform-origin: 62px 44px; animation: flap var(--flap) ease-in-out infinite alternate; }
+.gull .wing.far { animation-delay: calc(var(--flap) * -.25); }
+.gull .wing path.top { fill: #C9C7C1; stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; }
+.gull .wing.far path.top { fill: #A9A7A1; }
+.gull .wing path.tip { fill: var(--ink); }
+.gull #head { transform-box: view-box; transform-origin: 88px 48px; }
+@keyframes flap { from { transform: rotate(22deg); } to { transform: rotate(-52deg); } }
+
+/* Pratbubblan "mine" */
+.bubble {
+  position: fixed; left: 0; top: 0; z-index: 25; pointer-events: none;
+  padding: 9px 16px 10px; border-radius: 14px;
+  background: #fff; color: var(--ink); border: 1.4px solid var(--ink);
+  font: 600 17px/1 var(--sans); letter-spacing: .02em;
+  opacity: 0; transform: translate(-50%, -100%) scale(.85);
+  transition: opacity .12s ease-out, transform .18s cubic-bezier(.3, 1.6, .5, 1);
+}
+.bubble::after {                     /* svansen */
+  content: ''; position: absolute; left: 50%; bottom: -8px; width: 12px; height: 12px;
+  background: #fff; border-right: 1.4px solid var(--ink); border-bottom: 1.4px solid var(--ink);
+  transform: translateX(-50%) rotate(45deg);
+}
+.bubble.show { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+</style>
+</head>
+
+<body data-state="unclaimed">
+<main class="app">
+
+  <header class="chrono">
+    <div class="eyebrow">Time claimed</div>
+    <div class="time is-frozen" id="time">00:00:00.00</div>
+  </header>
+
+  <div class="seat">
+    <button class="btn" id="btn" type="button" aria-pressed="false">
+      <i class="led"></i>
+      <span id="label">UNCLAIMED</span>
+    </button>
+  </div>
+
+  <section class="stats">
+    <div class="stat">
+      <div class="eyebrow">Last claimed streak</div>
+      <div class="val" id="lastVal">--:--:--.--</div>
+    </div>
+    <div class="stat" id="longestStat">
+      <div class="eyebrow" id="longestLabel">Longest streak</div>
+      <div class="val" id="longestVal">--:--:--.--</div>
+    </div>
+  </section>
+</main>
+
+<button class="mute" id="mute" type="button" aria-pressed="false" aria-label="Mute sound" title="Mute (M)">
+  <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></svg>
+  <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+</button>
+
+<!-- Lager för måsen och pratbubblan -->
+<div class="sky" aria-hidden="true">
+  <div class="gull" id="gull">
+    <!-- Fiskmås i profil, vänd åt höger. Näbbspetsen ligger på (130, 43). -->
+    <svg viewBox="0 0 140 90" width="140" height="90">
+      <g class="wing far"><path class="top" d="M60 46 C52 20 30 8 4 8 C22 22 36 36 56 50 Z"/><path class="tip" d="M4 8 C14 9 22 12 28 17 C20 16 10 14 4 8 Z"/></g>
+      <path class="body" d="M32 46 L6 40 L9 55 L34 55 Z"/>                 <!-- stjärt -->
+      <ellipse class="body" cx="62" cy="50" rx="34" ry="14"/>             <!-- kropp -->
+      <g class="wing near"><path class="top" d="M60 46 C52 20 30 8 4 8 C22 22 36 36 56 50 Z"/><path class="tip" d="M4 8 C14 9 22 12 28 17 C20 16 10 14 4 8 Z"/></g>
+      <g id="head">
+        <circle class="body" cx="100" cy="40" r="11"/>
+        <path d="M109 38 L130 43 L110 47 Z" fill="#E85D04" stroke="#1C1C1E" stroke-width="1.2" stroke-linejoin="round"/>
+        <circle cx="103" cy="38" r="1.9" fill="#1C1C1E"/>
+      </g>
+    </svg>
+  </div>
+  <div class="bubble" id="bubble">mine</div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ========================================================================
+     CONFIG – här finjusterar du tider, rörelser och ljud. Alla tider i ms.
+     Tips: ?delay=1500 ger fast väntetid, ?behavior=dive|hover|snatch tvingar
+     fram ett beteende.
+     ======================================================================== */
+  const CONFIG = {
+    hiddenDelayMs: [2500, 10000],   // dold, slumpad väntetid från CLAIMED tills måsen kommer
+    pressDepthPx: 10,               // hur djupt knappen sjunker (synkas till CSS --depth)
+    bubbleMs: 1300,                 // hur länge "mine"-bubblan syns
+    volume: 0.8,                    // 0..1 huvudvolym för synt-ljuden
+
+    voice: {
+      useSpeech: true,              // false = alltid syntetiserat "mine"
+      pitch: 1.9,                   // 0..2, högt = Nemo-mås
+      rate: 1.3,                    // 0.1..10
+    },
+
+    behaviors: {
+      // 1. Dykning: rakt in från höger, snabbt, pickar direkt och försvinner åt höger.
+      dive:   { dive: 520, nodMs: 90, turn: 180, out: 850 },
+      // 2. Tvekan: glider in från vänster, hovrar och guppar, pickar sedan till.
+      hover:  { glide: 950, bob: 260, pause: 500, dip: 150, nodMs: 90, rise: 260, out: 950 },
+      // 3. Snatch: svischar förbi i en båge och nappar knappen i förbifarten.
+      snatch: { swoop: 560, out: 750 },
+    },
+  };
+
+  /* ========================================================================
+     Hjälpare
+     ======================================================================== */
+  const $ = (id) => document.getElementById(id);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pad = (n) => String(n).padStart(2, '0');
+  const params = new URLSearchParams(location.search);
+
+  // localStorage kan vara blockerat (t.ex. privat läge), därför try/catch
+  const store = {
+    get(k) { try { return localStorage.getItem('unclaimed.' + k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem('unclaimed.' + k, String(v)); } catch { /* ignorera */ } },
+  };
+
+  /** ms -> "HH:MM:SS.cc" */
+  function fmt(ms) {
+    const t = Math.floor(ms / 10);
+    return `${pad(Math.floor(t / 360000))}:${pad(Math.floor(t / 6000) % 60)}:${pad(Math.floor(t / 100) % 60)}.${pad(t % 100)}`;
+  }
+
+  const el = {
+    body: document.body, btn: $('btn'), label: $('label'), time: $('time'),
+    lastVal: $('lastVal'), longestVal: $('longestVal'), longestStat: $('longestStat'), longestLabel: $('longestLabel'),
+    mute: $('mute'), gull: $('gull'), head: $('head'), bubble: $('bubble'),
+  };
+  document.documentElement.style.setProperty('--depth', CONFIG.pressDepthPx + 'px');
+
+  /* ========================================================================
+     Ljud. Web Audio för klick och vingsus, SpeechSynthesis för "mine" med
+     syntetiserat "mine" som reserv om rösten saknas, blockeras eller är tyst.
+     AudioContext skapas först vid första klicket (webbläsarens autoplay-regler).
+     ======================================================================== */
+  const audio = (() => {
+    let ctx = null, master = null, noise = null;
+    let muted = store.get('muted') === '1';
+
+    function ensure() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        try {
+          ctx = new AC();
+          master = ctx.createGain();
+          master.gain.value = muted ? 0 : CONFIG.volume;
+          master.connect(ctx.destination);
+          noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);   // 1 s vitt brus, återanvänds
+          const d = noise.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        } catch { ctx = null; return null; }
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    }
+    const live = () => ctx && !muted;
+
+    function envelope(param, t, peak, attack, decay) {
+      param.setValueAtTime(0.0001, t);
+      param.exponentialRampToValueAtTime(peak, t + attack);
+      param.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+    }
+    function tone({ type = 'sine', f0, f1, t = 0, peak = 0.5, attack = 0.002, decay = 0.1 }) {
+      const t0 = ctx.currentTime + t;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t0);
+      if (f1) o.frequency.exponentialRampToValueAtTime(f1, t0 + attack + decay);
+      envelope(g.gain, t0, peak, attack, decay);
+      o.connect(g).connect(master);
+      o.start(t0); o.stop(t0 + attack + decay + 0.05);
+    }
+    function burst({ filter = 'lowpass', freq = 800, q = 1, t = 0, peak = 0.4, attack = 0.001, decay = 0.05 }) {
+      const t0 = ctx.currentTime + t;
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = noise;
+      f.type = filter; f.frequency.value = freq; f.Q.value = q;
+      envelope(g.gain, t0, peak, attack, decay);
+      s.connect(f).connect(g).connect(master);
+      s.start(t0, Math.random() * 0.5); s.stop(t0 + attack + decay + 0.05);
+    }
+    // Ett "iii"-läte: sågtand genom ett smalt bandpassfilter med vibrato
+    function chirp(t, f0, f1, dur, peak) {
+      const t0 = ctx.currentTime + t;
+      const o = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+      const bp = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f0, t0); o.frequency.linearRampToValueAtTime(f1, t0 + dur);
+      lfo.frequency.value = 30; lg.gain.value = 40; lfo.connect(lg); lg.connect(o.detune);
+      bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 3.5;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(peak, t0 + 0.025);
+      g.gain.setValueAtTime(peak, t0 + dur * 0.65);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.02);
+      o.connect(bp).connect(g).connect(master);
+      o.start(t0); lfo.start(t0); o.stop(t0 + dur + 0.05); lfo.stop(t0 + dur + 0.05);
+    }
+
+    return {
+      ensure,
+
+      /** Knapp ner: rent, dämpat switch-klick som i en gammal Braun-radio */
+      press() {
+        if (!live()) return;
+        burst({ filter: 'bandpass', freq: 1600, q: 1.2, peak: 0.5, decay: 0.03 });
+        tone({ type: 'sine', f0: 320, f1: 120, peak: 0.5, decay: 0.05 });
+        burst({ filter: 'highpass', freq: 2600, t: 0.045, peak: 0.16, decay: 0.012 });   // andra, lättare klicket
+      },
+
+      /** Knapp upp: snärtigt klick när den fjädrar tillbaka */
+      snap() {
+        if (!live()) return;
+        burst({ filter: 'bandpass', freq: 3200, q: 2, peak: 0.5, decay: 0.025 });
+        tone({ type: 'sine', f0: 210, f1: 90, peak: 0.3, decay: 0.06 });
+        tone({ type: 'triangle', f0: 1400, f1: 800, peak: 0.14, decay: 0.05 });
+        [[1000, .03, .07], [1300, .055, .045]].forEach(([f, t, p]) => tone({ type: 'triangle', f0: f, f1: f * 0.9, t, peak: p, decay: 0.045 }));
+      },
+
+      /** Litet vingsus när måsen passerar */
+      whoosh(dur = 0.5) {
+        if (!live()) return;
+        const t0 = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+        s.buffer = noise; s.loop = true;
+        f.type = 'bandpass'; f.Q.value = 0.8;
+        f.frequency.setValueAtTime(350, t0); f.frequency.exponentialRampToValueAtTime(1600, t0 + dur);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.09, t0 + dur * 0.55);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        s.connect(f).connect(g).connect(master);
+        s.start(t0); s.stop(t0 + dur + 0.05);
+      },
+
+      /** Syntetiserat "mi-ne": används om talsyntesen inte funkar */
+      mine() {
+        if (!live()) return;
+        chirp(0,    1000, 1550, 0.17, 0.2);    // "mi"
+        chirp(0.18, 1500,  950, 0.24, 0.18);   // "ne"
+      },
+
+      get muted() { return muted; },
+      setMuted(m) {
+        muted = m; store.set('muted', m ? '1' : '0');
+        if (master) master.gain.value = m ? 0 : CONFIG.volume;
+        if (m) { try { window.speechSynthesis && speechSynthesis.cancel(); } catch { /* ignorera */ } }
+      },
+    };
+  })();
+
+  /** Måsen säger "mine". Talsyntes först, syntetiserat läte om den saknas, blockeras eller är tyst. */
+  function say(text) {
+    if (audio.muted) return;
+    let started = false, fellBack = false;
+    const fallback = () => { if (!fellBack) { fellBack = true; audio.mine(); } };
+    try {
+      const ss = window.speechSynthesis;
+      if (!CONFIG.voice.useSpeech || !ss || typeof SpeechSynthesisUtterance === 'undefined') return fallback();
+      ss.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US'; u.pitch = CONFIG.voice.pitch; u.rate = CONFIG.voice.rate; u.volume = 1;
+      const v = ss.getVoices().find((x) => /^en[-_]/i.test(x.lang));
+      if (v) u.voice = v;
+      u.onstart = () => { started = true; };
+      u.onerror = fallback;
+      ss.speak(u);
+      // Blockerad eller tyst syntes: startar den inte inom 0,8 s tar det syntetiserade lätet över
+      setTimeout(() => { if (!started) { try { ss.cancel(); } catch { /* ignorera */ } fallback(); } }, 800);
+    } catch { fallback(); }
+  }
+
+  /* ========================================================================
+     Tillstånd
+     ======================================================================== */
+  let state = 'unclaimed';           // 'unclaimed' | 'claimed' (claimed även medan måsen är på väg)
+  let startTime = 0;                 // när nuvarande claimed-streak började (knappen trycktes ner)
+  let rafId = 0, resetTimer = 0, bubbleTimer = 0;
+  let gullBusy = false, lastBehavior = null;
+
+  /* ---------- Kronograf ---------- */
+  let shown = '';
+  function renderTime(ms) {
+    const s = fmt(ms);
+    if (s !== shown) { el.time.textContent = s; shown = s; }
+  }
+  function startClock() {
+    cancelAnimationFrame(rafId);
+    const loop = () => { renderTime(performance.now() - startTime); rafId = requestAnimationFrame(loop); };
+    loop();
+  }
+  function stopClock() { cancelAnimationFrame(rafId); }
+
+  /* ---------- Rekord (localStorage) ---------- */
+  function readStreaks() {
+    // Egna nycklar: tidigare versioner räknade unclaimed-tid under 'last' / 'longest'
+    const last = parseFloat(store.get('claimedLast')), best = parseFloat(store.get('claimedLongest'));
+    return { last: isNaN(last) ? null : last, best: isNaN(best) ? null : best };
+  }
+  function renderStats() {
+    const { last, best } = readStreaks();
+    el.lastVal.textContent = last === null ? '--:--:--.--' : fmt(last);
+    el.longestVal.textContent = best === null ? '--:--:--.--' : fmt(best);
+  }
+  /** Sparar streaken. Returnerar true om det blev nytt rekord. */
+  function saveStreak(ms) {
+    const { best } = readStreaks();
+    store.set('claimedLast', ms);
+    const isRecord = best === null || ms > best;
+    if (isRecord) store.set('claimedLongest', ms);
+    renderStats();
+    return isRecord;
+  }
+  function flashRecord() {
+    el.longestStat.classList.remove('record');
+    void el.longestStat.offsetWidth;               // starta om animationen
+    el.longestStat.classList.add('record');
+    el.longestLabel.textContent = 'New record';
+    setTimeout(() => { el.longestStat.classList.remove('record'); el.longestLabel.textContent = 'Longest streak'; }, 2600);
+  }
+
+  /* ---------- UI-läge ---------- */
+  function setUI(claimed) {
+    el.body.dataset.state = claimed ? 'claimed' : 'unclaimed';
+    el.btn.classList.toggle('is-down', claimed);
+    el.btn.setAttribute('aria-pressed', String(claimed));
+    el.label.textContent = claimed ? 'CLAIMED' : 'UNCLAIMED';
+    el.time.classList.toggle('is-frozen', !claimed);   // tiden går bara medan CLAIMED
+  }
+
+  /* ========================================================================
+     Knapptryck
+     ======================================================================== */
+  function press() {
+    audio.ensure();                                  // låser upp ljudet via användargest
+    if (state !== 'unclaimed') {                     // redan nedtryckt: den rör sig inte, bara en liten skälvning
+      el.btn.animate(
+        [{ transform: `translateY(${CONFIG.pressDepthPx}px)` }, { transform: `translateY(${CONFIG.pressDepthPx - 2}px)` }, { transform: `translateY(${CONFIG.pressDepthPx}px)` }],
+        { duration: 120, easing: 'ease-out' });
+      return;
+    }
+    state = 'claimed';
+    setUI(true);
+    audio.press();
+    startTime = performance.now();                   // kronografen börjar räkna från noll
+    startClock();
+    scheduleReset();
+  }
+
+  /* ========================================================================
+     Den dolda nedräkningen och måsen
+     ======================================================================== */
+  function scheduleReset() {
+    const fixed = parseFloat(params.get('delay'));
+    const delay = isNaN(fixed) ? rand(...CONFIG.hiddenDelayMs) : fixed;   // osynlig för användaren
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(runReset, delay);
+  }
+
+  async function runReset() {
+    if (state !== 'claimed') return;
+    if (gullBusy) { resetTimer = setTimeout(runReset, 300); return; }     // förra måsen är inte helt ute än
+    const names = Object.keys(behaviors);
+    let name = params.get('behavior');
+    if (!behaviors[name]) {
+      do { name = names[Math.floor(Math.random() * names.length)]; } while (name === lastBehavior && names.length > 1);
+    }
+    lastBehavior = name;
+
+    gullBusy = true;
+    const r = el.btn.getBoundingClientRect();         // knappens nuvarande (nedtryckta) läge
+    const g = { cx: r.left + r.width / 2, top: r.top, vw: innerWidth };
+    el.gull.style.display = 'block';
+    try { await behaviors[name](g, CONFIG.behaviors[name]); }
+    finally { el.gull.style.display = 'none'; gullBusy = false; }
+  }
+
+  /** Själva återställningen: knappen fjädrar upp, "mine" dyker upp, klockan stannar och tiden sparas */
+  function release() {
+    const elapsed = performance.now() - startTime;
+    stopClock();
+    renderTime(elapsed);
+    if (saveStreak(elapsed)) flashRecord();
+    state = 'unclaimed';
+    setUI(false);
+    audio.snap();
+    showBubble();
+    say('mine');
+  }
+
+  /* ---------- Pratbubblan ---------- */
+  function showBubble() {
+    // Ovanför måsens huvud (huvudet sitter ~55 px bakom näbbspetsen)
+    const x = Math.min(innerWidth - 50, Math.max(50, gs.x - gs.dir * 55));
+    el.bubble.style.left = x + 'px';
+    el.bubble.style.top = (gs.y - 46) + 'px';
+    el.bubble.classList.add('show');
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => el.bubble.classList.remove('show'), CONFIG.bubbleMs);
+  }
+
+  /* ---------- Måsens rörelse ----------
+     Måsen beskrivs av näbbspetsens position (x, y), riktning (dir: 1 = åt höger,
+     -1 = åt vänster) och lutning (rot, grader, positivt = näbben nedåt).
+     flyTo animerar från nuvarande till nästa läge. Ändras dir under en flygning
+     vänder måsen med en platt "vändning" i mitten. */
+  let gs = { x: -300, y: -300, dir: 1, rot: 0 };
+  const T = (s) =>
+    `translate(${s.x - (70 + 60 * s.dir)}px, ${s.y - 43}px) rotate(${s.rot * s.dir}deg) scaleX(${s.dir})`;
+
+  function setGull(s) { gs = s; el.gull.style.transform = T(s); }
+
+  function flyTo(next, ms, easing = 'ease-in-out', flap) {
+    const from = gs;
+    gs = next;
+    if (flap) el.gull.style.setProperty('--flap', flap + 's');
+    el.gull.style.transform = T(next);               // slutläget ligger kvar efter animationen
+    return el.gull.animate([{ transform: T(from) }, { transform: T(next) }], { duration: ms, easing }).finished.catch(() => {});
+  }
+
+  /** Måsen nickar med huvudet mot knappen och återställningen sker när näbben träffar */
+  async function peck(nodMs) {
+    el.head.animate(
+      [{ transform: 'rotate(0deg)' }, { transform: 'rotate(34deg)', offset: 0.4 }, { transform: 'rotate(0deg)' }],
+      { duration: nodMs * 2.4, easing: 'ease-in-out' });
+    await wait(nodMs);
+    release();
+  }
+
+  /* ---------- Beteenden ----------
+     g.cx = knappens mittlinje, g.top = knappens överkant, g.vw = skärmbredd.
+     Näbbspetsen siktar på (g.cx, g.top + 6). */
+  const behaviors = {
+    // 1. Dykning rakt in från höger
+    async dive(g, c) {
+      const hit = g.top + 6;
+      setGull({ x: g.vw + 220, y: hit - 320, dir: -1, rot: 18 });
+      audio.whoosh(c.dive / 1000);
+      await flyTo({ x: g.cx, y: hit - 8, dir: -1, rot: 28 }, c.dive, 'cubic-bezier(.55, 0, .9, .55)', 0.14);
+      await peck(c.nodMs);
+      await flyTo({ x: g.cx + 40, y: hit - 70, dir: 1, rot: -10 }, c.turn, 'ease-out', 0.2);   // vänder och lyfter
+      audio.whoosh(c.out / 1000);
+      await flyTo({ x: g.vw + 260, y: hit - 300, dir: 1, rot: -16 }, c.out, 'ease-in', 0.24);
+    },
+
+    // 2. Tveksam: glider in, hovrar, pickar
+    async hover(g, c) {
+      const hit = g.top + 6;
+      setGull({ x: -260, y: hit - 170, dir: 1, rot: 4 });
+      audio.whoosh(c.glide / 1000);
+      await flyTo({ x: g.cx - 40, y: hit - 120, dir: 1, rot: 0 }, c.glide, 'ease-out', 0.26);
+      await flyTo({ x: g.cx - 28, y: hit - 132, dir: 1, rot: -3 }, c.bob, 'ease-in-out', 0.16);   // hovrar och guppar
+      await flyTo({ x: g.cx - 36, y: hit - 112, dir: 1, rot: 2 }, c.bob, 'ease-in-out', 0.16);
+      await wait(c.pause);
+      await flyTo({ x: g.cx, y: hit - 8, dir: 1, rot: 26 }, c.dip, 'ease-in', 0.12);              // pick!
+      await peck(c.nodMs);
+      await flyTo({ x: g.cx + 30, y: hit - 90, dir: 1, rot: -14 }, c.rise, 'ease-out', 0.2);
+      audio.whoosh(c.out / 1000);
+      await flyTo({ x: g.vw + 260, y: hit - 280, dir: 1, rot: -16 }, c.out, 'ease-in', 0.24);
+    },
+
+    // 3. Nappar knappen i förbifarten, utan att stanna
+    async snatch(g, c) {
+      const hit = g.top + 6;
+      setGull({ x: -260, y: hit - 260, dir: 1, rot: 24 });
+      audio.whoosh((c.swoop + c.out) / 1000);
+      await flyTo({ x: g.cx, y: hit - 6, dir: 1, rot: 22 }, c.swoop, 'cubic-bezier(.5, 0, .85, .6)', 0.14);
+      release();                                      // träffen sker i farten
+      await flyTo({ x: g.vw + 260, y: hit - 230, dir: 1, rot: -20 }, c.out, 'cubic-bezier(.2, .5, .6, 1)', 0.22);
+    },
+  };
+
+  /* ========================================================================
+     Inmatning och mute
+     ======================================================================== */
+  // pointerdown ger direkt, fysisk respons. Tangentbord (mellanslag/Enter) hanteras separat.
+  el.btn.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; e.preventDefault(); press(); });
+  el.btn.addEventListener('keydown', (e) => {
+    if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); press(); }
+  });
+
+  function syncMute() {
+    el.mute.setAttribute('aria-pressed', String(audio.muted));
+    el.mute.setAttribute('aria-label', audio.muted ? 'Unmute sound' : 'Mute sound');
+  }
+  el.mute.addEventListener('click', () => { audio.setMuted(!audio.muted); syncMute(); });
+  addEventListener('keydown', (e) => {
+    if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey && !e.altKey) { audio.setMuted(!audio.muted); syncMute(); }
+  });
+
+  /* ---------- Start ---------- */
+  syncMute();
+  renderStats();                                     // kronografen står på 00:00:00.00 tills knappen trycks
+
+  // Handtag för felsökning i konsolen: uselessMachine.runReset(), .CONFIG
+  window.uselessMachine = { CONFIG, runReset, press };
+})();
+</script>
+</body>
+</html>
