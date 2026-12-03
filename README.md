@@ -1,38 +1,132 @@
-# mine
+# Mine
 
-Try and claim the button.
+Claim the button before someone else (or the seagull) takes it.
 
-A "useless machine" around the word **UNCLAIMED**: one big physical button. Press it and it becomes `CLAIMED`.
-After a hidden, random delay the machine wakes up and flicks the button back to `UNCLAIMED`.
+The application uses the latest Windows 95 design from `prototype/seagull-win95.html`,
+including its seagull animations and `Mine.m4a` sound. The original prototypes,
+including the alternative 8-bit design, remain unchanged.
 
-## Planned stack
+## Run locally
 
-- **Backend:** Node.js with TypeScript
-- **Frontend:** vanilla JavaScript with TypeScript (no framework)
+Requires **Node.js 24 or newer** (SQLite is provided by Node, with no separate database service).
 
-Neither is set up yet.
+```sh
+npm ci
+npm run dev
+```
 
-## What exists so far
+Open the Vite URL printed in the terminal (normally `http://localhost:5200`).
+Vite proxies `/api` to the backend on port 3000. Use a second browser or private
+window to play as another user; tabs in the same browser share their identity.
+Choose a username to create a user. Usernames are unique (ASCII case-insensitive),
+1-24 characters, and allow letters, numbers, spaces, underscores and hyphens.
 
-A standalone front-end prototype in [`prototype/index.html`](prototype/index.html). It is a single file (HTML, CSS and JS) with no dependencies. Open it directly in a browser.
+```sh
+npm test
+npm run build
+npm start
+```
 
-- **Chronograph:** a `HH:MM:SS.cc` timer counts how long the button has been unclaimed in a row.
-- **Streaks:** the last streak and the longest streak are saved in `localStorage`.
-- **Claimed state:** the button is pressed down and the timer stops. A hidden countdown of 2.5–12 s starts.
-- **Reset:** a mechanical arm flicks the button back and the timer restarts from zero. Each reset picks one of four behaviours: quick flick, hesitant, fake-out, double tap.
-- **Sound:** synthesised with the Web Audio API (no audio files). A mute button is in the corner (key `M`).
+The production server serves both the API and built frontend at `http://localhost:3000`.
+Set `NODE_ENV=production` when serving over HTTPS to require secure session cookies.
+Do not set it for plain HTTP local testing.
+For TLS termination, use a reverse proxy on loopback that preserves `Host` and sets
+`X-Forwarded-Proto`; only loopback proxies are trusted by default.
 
-For three playful, standalone ways to assemble a username, open [`prototype/username-lab.html`](prototype/username-lab.html).
-For three keyboard-based alternatives, open [`prototype/keyboard-lab.html`](prototype/keyboard-lab.html).
+Configuration uses process environment variables: `PORT` (default `3000`) and
+`DATABASE_PATH` (default `data/mine.sqlite`). `.env.example` lists these variables;
+environment files are not loaded automatically. The development Vite proxy expects
+the default backend port; update `vite.config.ts` if changing it.
 
-### Tuning
+## Structure
 
-Timings, arm travel and volume are in the `CONFIG` object in the script. Query parameters help when testing:
+```text
+frontend/
+  index.html             Markup only, with an external module entry point
+  public/Mine.m4a         Prototype sound
+  src/
+    prototype.css        Extracted Windows 95 styling
+    app.css              Multiplayer layout
+    main.ts              Application wiring and live state
+    api.ts               HTTP client
+    view.ts              DOM rendering
+    seagull.ts           Local delay and dive/hover/snatch animations
+    audio.ts             Sound and mute controls
+    format.ts            Time formatting and DOM helpers
+backend/
+  src/
+    index.ts             Server, tracing and shutdown
+    app.ts               API, sessions and live event streams
+    store.ts             SQLite and atomic game transitions
+  test/game.test.ts      Game, persistence, API and live-stream tests
+shared/types.ts          User, leaderboard and snapshot contracts
+prototype/               Original standalone experiments
+data/                    Runtime SQLite files (ignored by Git)
+```
 
-- `?delay=1500` sets a fixed wait in ms instead of the random one
-- `?behavior=flick|hesitant|fakeout|doubleTap` forces one behaviour
+The standalone username experiments can be opened directly in a browser:
+[`prototype/username-lab.html`](prototype/username-lab.html) and
+[`prototype/keyboard-lab.html`](prototype/keyboard-lab.html).
 
-## Next steps
+## Game rules and timing
 
-- Set up the Node.js + TypeScript backend.
-- Move the prototype into a TypeScript frontend project.
+- The backend is authoritative for the single active claim, its start time and all
+  statistics. Client-provided times, totals and user IDs are never used.
+- A click claims the button only while it is unclaimed. While a claim is active,
+  the button is disabled and additional claim requests are rejected; only the
+  seagull can end it. When a claim ends, its owner's `numberOfClicks` increases by
+  one and its duration is added to `totalTimeClaimed`. Thus clicks count
+  **completed claim intervals**, not incoming clicks; a claim is counted when the
+  seagull cancels it.
+- All times are integer **milliseconds**. Live clocks derive from the server
+  snapshot and advance locally between updates. The leaderboard uses settled
+  totals, sorted by total claimed time descending, then clicks descending, then
+  username and ID for deterministic ties; it returns at most ten entries.
+- A seagull peck ends and credits the current claim without assigning a new owner.
+  Its random delay and animations remain in the current claimer's frontend.
+  Only that user's authenticated browser can report the peck, and it must include
+  the exact claim ID. Stale and duplicate pecks return `409` without modifying
+  statistics. Multiple owner tabs can animate, but only one cancellation wins.
+- If all of the owner's tabs are closed, no seagull runs: the server keeps the
+  claim until the owner returns. Background tab throttling may delay
+  a peck. This is intentional while the seagull timer remains frontend-owned.
+  The animation itself is local; other browsers receive the resulting state change.
+- SQLite transactions settle the previous claim and replace or clear it atomically.
+  Users, session hashes, active claim and streaks survive restarts. Elapsed time
+  includes server downtime. Keep the host clock synchronized; negative durations
+  from clock adjustments are clamped to zero.
+
+## API
+
+All mutation requests use JSON and same-origin cookies. User and leaderboard fields
+use TypeScript-style camelCase: `numberOfClicks` and `totalTimeClaimed`.
+
+| Method | Path | Result |
+| --- | --- | --- |
+| POST | `/api/users` | `{ "username": "Alice" }` creates a user, sets an HttpOnly SameSite session cookie, returns `{ user }` |
+| GET | `/api/me` | `{ user }`, or `{ "user": null }` |
+| GET | `/api/state` | Current snapshot: revision, serverTime, claim, last/longest durations, leaderboard |
+| GET | `/api/leaderboard` | Up to ten `{ username, numberOfClicks, totalTimeClaimed }` objects |
+| POST | `/api/claims` | Authenticated claim when unclaimed; returns `409` if already claimed |
+| POST | `/api/claims/cancel` | Authenticated `{ "claimId": "..." }` seagull cancellation; returns a snapshot |
+| GET | `/api/events` | Server-Sent Events: full snapshot on connection and each mutation, with heartbeat comments |
+
+SSE is sufficient because updates only travel server-to-browser; actions use HTTP.
+EventSource reconnects automatically and receives the latest full state. Revisions
+prevent delayed responses from overwriting newer state. No WebSocket service is needed.
+Run **one API process** per database: live event subscribers are process-local.
+
+Sessions last 30 days and store only a token hash in SQLite. This initial version
+has no password login or account recovery: losing/expiring the cookie means choosing
+a new username, not taking over an existing user's statistics. Protect and back up
+the SQLite database; do not expose it through the static server. Public deployment
+also needs HTTPS, request/rate limits at the edge, and an account recovery strategy.
+Because pecks are frontend-reported, their random delay is not cheat-proof.
+
+Requests produce JSON logs with `traceid` (also returned in `X-Trace-Id`) and
+OpenTelemetry request spans. Cookies, usernames, request bodies and query strings
+are not logged. The default tracer provider has no exporter; configure span
+processors/exporters in `backend/src/index.ts` for your telemetry collector.
+
+Seagull testing controls: `?delay=1500&behavior=dive` (also `hover` or `snatch`).
+Use the mute button or **M** outside input fields to toggle sound.

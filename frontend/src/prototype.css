@@ -1,0 +1,204 @@
+/* ==========================================================================
+   UNCLAIMED – Windows 95-versionen. Samma maskin och samma logik som
+   seagull.html, men som ett program på ett skrivbord: fönster med titelrad,
+   grå 3D-knapp, nedsänkta fält, statusfält och aktivitetsfält.
+   Tider och rörelser finjusterar du i CONFIG i skriptet, färger i :root.
+   Inga externa typsnitt: Tahoma / MS Sans Serif och Courier New från systemet.
+   ========================================================================== */
+
+:root {
+  --desktop: #008080;
+  --face: #C0C0C0;
+  --white: #fff;
+  --light: #dfdfdf;
+  --shadow: #808080;
+  --black: #0a0a0a;
+  --navy: #000080;
+  --title-end: #1084d0;
+  --ink: #000;
+  --green: #00A000;         /* vila (UNCLAIMED) */
+  --orange: #FF6A00;        /* aktiv (CLAIMED) */
+
+  --depth: 1px;             /* knappen "sjunker" 1 px. Sätts även av JS från CONFIG. */
+
+  --font: Tahoma, 'MS Sans Serif', 'Segoe UI', Arial, sans-serif;
+  --mono: 'Courier New', Courier, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+
+body {
+  min-height: 100dvh;
+  display: grid; place-items: center;
+  background: var(--desktop);
+  color: var(--ink);
+  font: 12px/1.3 var(--font);
+  -webkit-font-smoothing: none;
+  overflow-x: hidden;
+}
+
+/* Windows 95-ramar: upphöjd och nedsänkt */
+.raised {
+  box-shadow: inset -1px -1px var(--black), inset 1px 1px var(--white), inset -2px -2px var(--shadow), inset 2px 2px var(--light);
+}
+.sunken {
+  box-shadow: inset -1px -1px var(--white), inset 1px 1px var(--shadow), inset -2px -2px var(--light), inset 2px 2px var(--black);
+}
+
+.app { padding: 24px 12px 64px; width: 100%; display: grid; place-items: center; }
+
+/* --------------------------------------------------------------------------
+   Fönstret
+   -------------------------------------------------------------------------- */
+.window { width: min(100%, 380px); padding: 3px; background: var(--face); }
+
+.titlebar {
+  display: flex; align-items: center; gap: 4px; height: 20px; padding: 2px 2px 2px 3px;
+  background: linear-gradient(90deg, var(--navy), var(--title-end));
+  color: #fff; font-weight: bold;
+}
+.titlebar .icon { width: 14px; height: 14px; background: var(--face); display: grid; place-items: center; font-size: 9px; color: var(--navy); }
+.titlebar .title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.titlebar .tb {
+  width: 16px; height: 14px; display: grid; place-items: center;
+  background: var(--face); color: #000; font: bold 9px/1 var(--font);
+  box-shadow: inset -1px -1px var(--black), inset 1px 1px var(--white), inset -2px -2px var(--shadow);
+}
+
+.menubar { display: flex; gap: 14px; padding: 3px 6px; }
+.menubar span:first-letter { text-decoration: underline; }
+
+.content { padding: 10px 12px 12px; display: grid; gap: 14px; }
+
+/* Tidsfält: nedsänkt, vitt, med Courier */
+.timefield { display: grid; gap: 6px; }
+.time {
+  padding: 8px 10px; background: #fff; color: #000;
+  font: bold clamp(26px, 8.5vw, 34px)/1 var(--mono);
+  font-variant-numeric: tabular-nums; text-align: center; letter-spacing: 0;
+  box-shadow: inset -1px -1px var(--white), inset 1px 1px var(--shadow), inset -2px -2px var(--light), inset 2px 2px var(--black);
+}
+.time.is-frozen { color: var(--shadow); }   /* stoppad medan UNCLAIMED */
+
+/* --------------------------------------------------------------------------
+   Knappen: en stor grå Windows-knapp. Nedtryckt = nedsänkt ram, texten 1 px nedåt.
+   -------------------------------------------------------------------------- */
+.btn {
+  width: 100%; height: 84px; border: 0; border-radius: 0; padding: 0;
+  background: var(--face); color: #000;
+  font: bold 17px/1 var(--font); letter-spacing: .04em;
+  cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  box-shadow: inset -1px -1px var(--black), inset 1px 1px var(--white), inset -2px -2px var(--shadow), inset 2px 2px var(--light);
+}
+.btn span { display: block; }
+.btn:focus-visible { outline: 1px dotted #000; outline-offset: -7px; }
+.btn.is-down {
+  box-shadow: inset -1px -1px var(--white), inset 1px 1px var(--black), inset -2px -2px var(--light), inset 2px 2px var(--shadow);
+}
+.btn.is-down span { transform: translate(var(--depth), var(--depth)); }
+
+/* Grupprutan med rekord */
+.stats {
+  margin: 0; padding: 12px 10px 10px; display: grid; gap: 8px;
+  border: 1px solid var(--shadow); box-shadow: 1px 1px 0 var(--white), inset 1px 1px 0 var(--white);
+}
+.stats legend { padding: 0 4px; background: var(--face); }
+.stat { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.stat .val {
+  min-width: 118px; padding: 3px 6px; background: #fff; text-align: right;
+  font: 13px/1 var(--mono); font-variant-numeric: tabular-nums;
+  box-shadow: inset -1px -1px var(--white), inset 1px 1px var(--shadow), inset -2px -2px var(--light), inset 2px 2px var(--black);
+}
+.stat.record .eyebrow { font-weight: bold; color: var(--navy); }
+.stat.record .val { animation: record .8s steps(1) 3; }
+@keyframes record { 0%, 100% { background: #fff; } 50% { background: #ffff80; } }
+
+/* Statusfältet längst ned i fönstret */
+.statusbar { display: grid; grid-template-columns: 1fr auto; gap: 2px; padding: 3px 0 0; }
+.pane {
+  display: flex; align-items: center; gap: 6px; padding: 2px 6px; min-height: 20px;
+  box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--white);
+}
+.led {
+  width: 11px; height: 11px; background: var(--green); border: 1px solid #000;
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,.55);
+}
+body[data-state="claimed"] .led { background: var(--orange); }
+.st::after { content: 'UNCLAIMED'; }
+body[data-state="claimed"] .st::after { content: 'CLAIMED'; }
+
+/* --------------------------------------------------------------------------
+   Aktivitetsfältet med Start, fönsterknapp och systemfält (mute + klocka)
+   -------------------------------------------------------------------------- */
+.taskbar {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 32px; z-index: 30;
+  display: flex; align-items: center; gap: 4px; padding: 3px 4px;
+  background: var(--face); box-shadow: inset 0 1px 0 var(--light), 0 -1px 0 var(--white);
+}
+.start {
+  display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; font-weight: bold;
+  background: var(--face);
+  box-shadow: inset -1px -1px var(--black), inset 1px 1px var(--white), inset -2px -2px var(--shadow);
+}
+.flag { width: 14px; height: 14px; display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 1px; }
+.flag i:nth-child(1) { background: #f00; } .flag i:nth-child(2) { background: #0a0; }
+.flag i:nth-child(3) { background: #00f; } .flag i:nth-child(4) { background: #fc0; }
+.task {
+  height: 24px; min-width: 120px; padding: 0 8px; display: flex; align-items: center; gap: 5px;
+  background: repeating-conic-gradient(var(--face) 0% 25%, #fff 0% 50%) 0 0 / 2px 2px;
+  box-shadow: inset -1px -1px var(--white), inset 1px 1px var(--black), inset -2px -2px var(--light), inset 2px 2px var(--shadow);
+  font-weight: bold;
+}
+.spacer { flex: 1; }
+.tray {
+  height: 24px; display: flex; align-items: center; gap: 8px; padding: 0 8px;
+  box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--white);
+}
+
+/* Mute-knappen sitter i systemfältet */
+.mute {
+  width: 20px; height: 20px; border: 0; border-radius: 0; padding: 0; background: transparent; color: #000;
+  display: grid; place-items: center; cursor: pointer;
+}
+.mute:active { transform: translate(1px, 1px); }
+.mute:focus-visible { outline: 1px dotted #000; outline-offset: 0; }
+.mute svg { width: 16px; height: 16px; }
+.mute .off { display: none; }
+.mute[aria-pressed="true"] .on  { display: none; }
+.mute[aria-pressed="true"] .off { display: block; }
+
+/* --------------------------------------------------------------------------
+   Fiskmåsen. Samma lager och rörelser som i seagull.html, men med svart
+   kontur, Windows-grått och gul näbb, utan kantutjämning.
+   -------------------------------------------------------------------------- */
+.sky { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 20; }
+.gull {
+  display: none; position: absolute; left: 0; top: 0; width: 140px; height: 90px;
+  transform-origin: 70px 45px; will-change: transform;
+  --flap: .3s;                                   /* vingslagstid, ändras av JS */
+}
+.gull svg { display: block; overflow: visible; shape-rendering: crispEdges; }
+.gull .body { fill: #fff; stroke: #000; stroke-width: 1.4; stroke-linejoin: round; }
+.gull .wing { transform-box: view-box; transform-origin: 62px 44px; animation: flap var(--flap) ease-in-out infinite alternate; }
+.gull .wing.far { animation-delay: calc(var(--flap) * -.25); }
+.gull .wing path.top { fill: #C0C0C0; stroke: #000; stroke-width: 1.4; stroke-linejoin: round; }
+.gull .wing.far path.top { fill: #808080; }
+.gull .wing path.tip { fill: #000; }
+.gull #head { transform-box: view-box; transform-origin: 88px 48px; }
+.gull #head path { fill: #FFFF00; }              /* näbben */
+@keyframes flap { from { transform: rotate(22deg); } to { transform: rotate(-52deg); } }
+
+/* Pratbubblan "mine": gul Windows-tooltip */
+.bubble {
+  position: fixed; left: 0; top: 0; z-index: 25; pointer-events: none;
+  padding: 4px 9px 5px; background: #FFFFE1; color: #000; border: 1px solid #000;
+  font: 13px/1.2 var(--font);
+  opacity: 0; transform: translate(-50%, -100%);
+}
+.bubble::after {
+  content: ''; position: absolute; left: 50%; bottom: -6px; width: 9px; height: 9px;
+  background: #FFFFE1; border-right: 1px solid #000; border-bottom: 1px solid #000;
+  transform: translateX(-50%) rotate(45deg);
+}
+.bubble.show { opacity: 1; }
