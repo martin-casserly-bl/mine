@@ -9,7 +9,7 @@ import { createApp } from '../src/app.js';
 import { ApiError, Store } from '../src/store.js';
 import type { Snapshot } from '../../shared/types.js';
 
-test('takeovers and seagull cancellation settle the outgoing user exactly once', () => {
+test('only the seagull can end an active claim', () => {
   let now = 1000;
   const store = new Store(':memory:', () => now);
   try {
@@ -19,39 +19,34 @@ test('takeovers and seagull cancellation settle the outgoing user exactly once',
     now += 1234;
     assert.equal(store.snapshot().claim?.startedAt, 1000);
     assert.equal(store.userForToken(alice.token)?.numberOfClicks, 0);
-    const second = store.claim(bob.user);
-    assert.equal(second.claim?.userId, bob.user.id);
-    assert.notEqual(second.claim?.id, first.claim?.id);
-    assert.deepEqual(store.userForToken(alice.token), { ...alice.user, numberOfClicks: 1, totalTimeClaimed: 1234 });
-    now += 500;
-    assert.throws(() => store.cancel(alice.user, first.claim?.id), (error: unknown) => error instanceof ApiError && error.status === 409);
-    assert.throws(() => store.cancel(alice.user, second.claim?.id), (error: unknown) => error instanceof ApiError && error.status === 403);
-    assert.equal(store.snapshot().revision, second.revision);
-    const cancelled = store.cancel(bob.user, second.claim?.id);
+    assert.throws(() => store.claim(bob.user), (error: unknown) => error instanceof ApiError && error.status === 409);
+    assert.throws(() => store.claim(alice.user), (error: unknown) => error instanceof ApiError && error.status === 409);
+    assert.equal(store.snapshot().claim?.id, first.claim?.id);
+    assert.equal(store.userForToken(alice.token)?.numberOfClicks, 0);
+    assert.throws(() => store.cancel(bob.user, first.claim?.id), (error: unknown) => error instanceof ApiError && error.status === 403);
+    const cancelled = store.cancel(alice.user, first.claim?.id);
     assert.equal(cancelled.claim, null);
-    assert.equal(cancelled.lastTimeClaimed, 500);
+    assert.equal(cancelled.lastTimeClaimed, 1234);
     assert.equal(cancelled.longestTimeClaimed, 1234);
-    assert.deepEqual(store.userForToken(bob.token), { ...bob.user, numberOfClicks: 1, totalTimeClaimed: 500 });
-    assert.throws(() => store.cancel(bob.user, second.claim?.id), ApiError);
+    assert.deepEqual(store.userForToken(alice.token), { ...alice.user, numberOfClicks: 1, totalTimeClaimed: 1234 });
+    assert.throws(() => store.cancel(alice.user, first.claim?.id), ApiError);
     now += 10000;
-    assert.equal(store.userForToken(bob.token)?.totalTimeClaimed, 500);
+    assert.equal(store.userForToken(alice.token)?.totalTimeClaimed, 1234);
   } finally { store.close(); }
 });
 
-test('same-user clicks end the previous interval and restart the timer', () => {
+test('a same-user click cannot restart an active claim timer', () => {
   let now = 1000;
   const store = new Store(':memory:', () => now);
   try {
     const { user, token } = store.createUser('Alice');
     const first = store.claim(user);
     now += 100;
-    const second = store.claim(user);
-    assert.notEqual(second.claim?.id, first.claim?.id);
-    assert.equal(second.claim?.startedAt, 1100);
-    assert.equal(store.userForToken(token)?.numberOfClicks, 1);
-    assert.equal(store.userForToken(token)?.totalTimeClaimed, 100);
-    now -= 500;
-    store.cancel(user, second.claim?.id);
+    assert.throws(() => store.claim(user), (error: unknown) => error instanceof ApiError && error.status === 409);
+    assert.equal(store.snapshot().claim?.id, first.claim?.id);
+    assert.equal(store.snapshot().claim?.startedAt, 1000);
+    assert.equal(store.userForToken(token)?.numberOfClicks, 0);
+    store.cancel(user, first.claim?.id);
     assert.equal(store.userForToken(token)?.totalTimeClaimed, 100);
   } finally { store.close(); }
 });
@@ -104,7 +99,7 @@ test('users, sessions, statistics and an active claim survive reopening SQLite',
   }
 });
 
-test('API validates identities, rejects impersonation and serializes simultaneous claims', async () => {
+test('API validates identities, rejects impersonation and allows only one active claim', async () => {
   let now = 1000;
   const store = new Store(':memory:', () => now++);
   const { app, closeStreams } = createApp(store);
@@ -123,21 +118,22 @@ test('API validates identities, rejects impersonation and serializes simultaneou
     await alice.post('/api/users').send({ username: 'Second' }).expect(409);
     await bob.post('/api/users').send({ username: 'Bob' }).expect(201);
     const responses = await Promise.all([
-      alice.post('/api/claims').send({}).expect(200),
-      bob.post('/api/claims').send({}).expect(200),
+      alice.post('/api/claims').send({}),
+      bob.post('/api/claims').send({}),
     ]);
-    assert.deepEqual(responses.map(response => response.body.revision).sort(), [1, 2]);
+    assert.deepEqual(responses.map(response => response.status).sort(), [200, 409]);
     const latest: Snapshot = (await anonymous.get('/api/state').expect(200)).body;
-    assert.equal(latest.revision, 2);
-    assert.equal(latest.leaderboard.reduce((sum, entry) => sum + entry.numberOfClicks, 0), 1);
+    assert.equal(latest.revision, 1);
+    assert.equal(latest.leaderboard.reduce((sum, entry) => sum + entry.numberOfClicks, 0), 0);
     const owner = latest.claim?.username === 'Alice' ? alice : bob;
     const nonOwner = owner === alice ? bob : alice;
+    await owner.post('/api/claims').send({}).expect(409);
     await nonOwner.post('/api/claims/cancel').send({ claimId: latest.claim?.id }).expect(403);
     await owner.post('/api/claims/cancel').send({}).expect(400);
     await owner.post('/api/claims/cancel').send({ claimId: latest.claim?.id }).expect(200);
     await owner.post('/api/claims/cancel').send({ claimId: latest.claim?.id }).expect(409);
     const board = await anonymous.get('/api/leaderboard').expect(200);
-    assert.equal(board.body.reduce((sum: number, entry: { numberOfClicks: number }) => sum + entry.numberOfClicks, 0), 2);
+    assert.equal(board.body.reduce((sum: number, entry: { numberOfClicks: number }) => sum + entry.numberOfClicks, 0), 1);
     await anonymous.get('/api/not-found').expect(404);
   } finally { closeStreams(); store.close(); }
 });

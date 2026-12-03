@@ -12,7 +12,7 @@ let online = false;
 let pending = false;
 const audio = createAudio();
 const report = (error: unknown) => message(error instanceof Error ? error.message : 'An unexpected error occurred.', true);
-const connection = () => renderConnection(online, user, pending);
+const connection = () => renderConnection(online, user, pending, snapshot?.claim !== null && snapshot?.claim !== undefined);
 const gull = createSeagull(async claimId => {
   try {
     apply(await request<Snapshot>('/claims/cancel', { claimId }));
@@ -23,12 +23,38 @@ const gull = createSeagull(async claimId => {
   }
 }, () => { void audio.mine(); }, report);
 
+type Theme = 'win95' | '8bit';
+const themeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-theme-choice]'));
+function selectTheme(theme: Theme, save = true): void {
+  document.body.dataset.theme = theme;
+  for (const button of themeButtons) {
+    button.setAttribute('aria-pressed', String(button.dataset.themeChoice === theme));
+  }
+  gull.setTheme(theme);
+  if (save) {
+    try { localStorage.setItem('unclaimed.theme', theme); }
+    catch { console.warn('Theme preference could not be saved.'); }
+  }
+}
+
+let savedTheme: string | null = null;
+try { savedTheme = localStorage.getItem('unclaimed.theme'); }
+catch { console.warn('Theme preference storage is unavailable.'); }
+selectTheme(savedTheme === '8bit' ? '8bit' : 'win95', false);
+for (const button of themeButtons) {
+  button.addEventListener('click', () => {
+    const theme = button.dataset.themeChoice;
+    if (theme === 'win95' || theme === '8bit') selectTheme(theme);
+  });
+}
+
 function apply(next: Snapshot): void {
   if (snapshot && (next.revision < snapshot.revision || (next.revision === snapshot.revision && next.serverTime < snapshot.serverTime))) return;
   snapshot = next;
   receivedAt = performance.now();
   renderSnapshot(next);
   gull.update(next.claim, user?.id, next.serverTime);
+  connection();
 }
 
 ui.form.addEventListener('submit', event => {
@@ -45,7 +71,7 @@ ui.form.addEventListener('submit', event => {
 });
 
 ui.button.addEventListener('click', () => {
-  if (pending || !online || !user) return;
+  if (pending || !online || !user || snapshot?.claim) return;
   audio.unlock();
   pending = true;
   connection();

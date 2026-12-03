@@ -7,10 +7,60 @@ const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms
 const transform = (p: Position) =>
   `translate(${p.x - (70 + 60 * p.dir)}px, ${p.y - 43}px) rotate(${p.rot * p.dir}deg) scaleX(${p.dir})`;
 
+const pixelColors: Record<string, string> = { W: '#FFF1E8', S: '#C2C3C7', G: '#83769C', K: '#000000', O: '#FFA300' };
+const pixelBody: Record<number, string> = {
+  6: '.....................WWW.....',
+  7: '....................WWWWW...',
+  8: '....................WWWKWOO.',
+  9: '...................WWWWWW...',
+  10: '............WWWWWWWWWWWW....',
+  11: '....WWWWWWWWWWWWWWWWWWW.....',
+  12: '..WWWWWWWWWWWWWWWWWWW.......',
+  13: '....WWWWWWWWWWWWWSSS........',
+  14: '.....SSSSSSSSSSSSS..........',
+};
+const pixelWingUp: Record<number, string> = {
+  1: '.KK.........................',
+  2: '..KGGG......................',
+  3: '....GGGGG...................',
+  4: '......GGGGG.................',
+  5: '........GGGGG...............',
+  6: '.........GGGGG..............',
+  7: '..........GGGGG.............',
+  8: '...........GGGGG............',
+  9: '............GGGGG...........',
+};
+const pixelWingDown: Record<number, string> = {
+  11: '........GGGGGGG.............',
+  12: '.....GGGGGGGGG..............',
+  13: '...GGGGGGGGG................',
+  14: '.GGGGGGGG...................',
+  15: 'KKK.........................',
+};
+
+function pixelRects(rows: Record<number, string>, include = (_x: number, _y: number) => true): string {
+  let markup = '';
+  for (const [row, line] of Object.entries(rows)) {
+    let x = 0;
+    while (x < line.length) {
+      const color = line[x];
+      if (color === '.' || !include(x, Number(row))) { x++; continue; }
+      let end = x;
+      while (end + 1 < line.length && line[end + 1] === color && include(end + 1, Number(row))) end++;
+      markup += `<rect x="${x}" y="${row}" width="${end - x + 1}" height="1" fill="${pixelColors[color]}"/>`;
+      x = end + 1;
+    }
+  }
+  return markup;
+}
+
 export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onMine: () => void, report: (error: unknown) => void) {
   const gull = element('gull', HTMLDivElement);
   const button = element('btn', HTMLButtonElement);
   const bubble = element('bubble', HTMLDivElement);
+  const svg = gull.querySelector('svg');
+  if (!svg) throw new Error('Missing seagull artwork.');
+  const originalArtwork = svg.innerHTML;
   const params = new URLSearchParams(location.search);
   let position: Position = { x: -300, y: -300, dir: 1, rot: 0 };
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -20,6 +70,19 @@ export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onM
   let generation = 0;
 
   const place = (next: Position) => { position = next; gull.style.transform = transform(next); };
+  const setTheme = (theme: 'win95' | '8bit') => {
+    if (theme === '8bit') {
+      svg.setAttribute('viewBox', '0 0 28 18');
+      svg.innerHTML = `<g>${pixelRects(pixelBody, (x, y) => !(x >= 19 && y <= 9))}</g>` +
+        `<g class="wd">${pixelRects(pixelWingDown)}</g>` +
+        `<g class="wu">${pixelRects(pixelWingUp)}</g>` +
+        `<g id="head">${pixelRects(pixelBody, (x, y) => x >= 19 && y <= 9)}</g>`;
+    } else {
+      svg.setAttribute('viewBox', '0 0 140 90');
+      svg.innerHTML = originalArtwork;
+    }
+  };
+  setTheme(document.body.dataset.theme === '8bit' ? '8bit' : 'win95');
   const fly = async (next: Position, ms: number, easing = 'ease-in-out') => {
     const previous = position;
     place(next);
@@ -77,6 +140,7 @@ export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onM
     } finally { gull.style.display = 'none'; busy = false; }
   };
   return {
+    setTheme,
     update(claim: Claim | null, userId: string | undefined, serverTime: number) {
       const id = claim?.userId === userId ? claim?.id ?? null : null;
       if (id === currentId) return;

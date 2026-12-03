@@ -21,9 +21,9 @@ export function renderIdentity(user: User | null): void {
   identity.textContent = user ? `Playing as ${user.username}` : '';
 }
 
-export function renderConnection(online: boolean, user: User | null, pending: boolean): void {
+export function renderConnection(online: boolean, user: User | null, pending: boolean, claimed: boolean): void {
   element('connection', HTMLDivElement).textContent = online ? 'Live' : 'Reconnecting...';
-  ui.button.disabled = !online || !user || pending;
+  ui.button.disabled = !online || !user || pending || claimed;
 }
 
 export function renderSnapshot(snapshot: Snapshot): void {
@@ -32,9 +32,11 @@ export function renderSnapshot(snapshot: Snapshot): void {
   ui.button.classList.toggle('is-down', claimed);
   ui.button.setAttribute('aria-pressed', String(claimed));
   ui.time.classList.toggle('is-frozen', !claimed);
-  element('label', HTMLSpanElement).textContent = claimed ? 'CLAIMED' : 'UNCLAIMED';
+  element('label', HTMLSpanElement).textContent = snapshot.claim
+    ? `${snapshot.claim.username} has it — gull's turf!`
+    : 'UNCLAIMED';
   element('owner', HTMLParagraphElement).textContent = snapshot.claim
-    ? `Claimed by ${snapshot.claim.username} - click to take over!` : 'No current claimer';
+    ? `Claimed by ${snapshot.claim.username} - wait for the seagull.` : 'No current claimer';
   element('lastVal', HTMLDivElement).textContent = snapshot.lastTimeClaimed === null ? '--:--:--.--' : formatTime(snapshot.lastTimeClaimed);
   element('longestVal', HTMLDivElement).textContent = snapshot.longestTimeClaimed === null ? '--:--:--.--' : formatTime(snapshot.longestTimeClaimed);
   const rows = snapshot.leaderboard.map(entry => {

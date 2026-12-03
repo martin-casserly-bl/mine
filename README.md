@@ -68,11 +68,12 @@ data/                    Runtime SQLite files (ignored by Git)
 
 - The backend is authoritative for the single active claim, its start time and all
   statistics. Client-provided times, totals and user IDs are never used.
-- Each click claims the button, even if it is already claimed by the same user.
-  When an existing claim ends, its owner's `numberOfClicks` increases by one and
-  its duration is added to `totalTimeClaimed`. The new claim starts at that instant.
-  Thus clicks count **completed claim intervals**, not incoming clicks; an active
-  first claim is not counted until a takeover or seagull cancellation.
+- A click claims the button only while it is unclaimed. While a claim is active,
+  the button is disabled and additional claim requests are rejected; only the
+  seagull can end it. When a claim ends, its owner's `numberOfClicks` increases by
+  one and its duration is added to `totalTimeClaimed`. Thus clicks count
+  **completed claim intervals**, not incoming clicks; a claim is counted when the
+  seagull cancels it.
 - All times are integer **milliseconds**. Live clocks derive from the server
   snapshot and advance locally between updates. The leaderboard uses settled
   totals, sorted by total claimed time descending, then clicks descending, then
@@ -83,7 +84,7 @@ data/                    Runtime SQLite files (ignored by Git)
   the exact claim ID. Stale and duplicate pecks return `409` without modifying
   statistics. Multiple owner tabs can animate, but only one cancellation wins.
 - If all of the owner's tabs are closed, no seagull runs: the server keeps the
-  claim until a takeover or the owner returns. Background tab throttling may delay
+  claim until the owner returns. Background tab throttling may delay
   a peck. This is intentional while the seagull timer remains frontend-owned.
   The animation itself is local; other browsers receive the resulting state change.
 - SQLite transactions settle the previous claim and replace or clear it atomically.
@@ -102,7 +103,7 @@ use TypeScript-style camelCase: `numberOfClicks` and `totalTimeClaimed`.
 | GET | `/api/me` | `{ user }`, or `{ "user": null }` |
 | GET | `/api/state` | Current snapshot: revision, serverTime, claim, last/longest durations, leaderboard |
 | GET | `/api/leaderboard` | Up to ten `{ username, numberOfClicks, totalTimeClaimed }` objects |
-| POST | `/api/claims` | Authenticated claim/takeover; returns a snapshot |
+| POST | `/api/claims` | Authenticated claim when unclaimed; returns `409` if already claimed |
 | POST | `/api/claims/cancel` | Authenticated `{ "claimId": "..." }` seagull cancellation; returns a snapshot |
 | GET | `/api/events` | Server-Sent Events: full snapshot on connection and each mutation, with heartbeat comments |
 

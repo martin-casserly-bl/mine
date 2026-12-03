@@ -133,7 +133,9 @@ export class Store {
   claim(user: User): Snapshot {
     return this.transaction(() => {
       const now = this.now();
-      this.settle(this.game(), now);
+      if (this.game().claim_id !== null) {
+        throw new ApiError(409, 'The button is already claimed.');
+      }
       this.db.prepare(`
         UPDATE game SET revision = revision + 1, claim_id = ?, user_id = ?, started_at = ? WHERE id = 1
       `).run(randomUUID(), user.id, now);
