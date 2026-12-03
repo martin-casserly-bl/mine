@@ -199,6 +199,106 @@ body[data-state="claimed"] .led {
   box-shadow: 0 8px 0 0 var(--ink), 0 -4px 0 0 #000 inset, 4px 0 0 0 #000, -4px 0 0 0 #000, 4px 8px 0 0 #000, -4px 8px 0 0 #000, 0 16px 0 0 #000;
 }
 .bubble.show { opacity: 1; }
+
+/* --------------------------------------------------------------------------
+   Modal: skapa användare, och spelarchippet uppe till vänster
+   -------------------------------------------------------------------------- */
+[hidden] { display: none !important; }
+.modal {
+  position: fixed; inset: 0; z-index: 35; display: grid; place-items: center; padding: 20px;
+  background: rgba(16,26,56,.88);
+}
+.dialog {
+  width: min(100%, 400px); padding: 28px 24px 24px; display: grid; gap: 22px; background: #000;
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--ink), 0 var(--px) 0 0 var(--ink),
+    calc(var(--px) * -1) 0 0 0 var(--ink), var(--px) 0 0 0 var(--ink);
+}
+.dialog h1 { margin: 12px 0 0; font: 14px/1.5 var(--pix); color: var(--green); text-shadow: 3px 3px 0 #004d12; }
+.dialog p { margin: 0; font: 9px/1.9 var(--pix); color: var(--dim); }
+.dialog .head { display: grid; gap: 4px; }
+.dialog .group { display: grid; gap: 14px; }
+.input {
+  width: 100%; height: 48px; padding: 0 14px; border: 0; border-radius: 0;
+  background: var(--bg-dark); color: var(--ink); caret-color: var(--green); font: 12px var(--pix);
+  box-shadow: 0 0 0 var(--px) var(--dim);
+}
+.input:focus { outline: none; box-shadow: 0 0 0 var(--px) var(--orange); }
+.input::placeholder { color: var(--dim); }
+.create {
+  height: 52px; border: 0; border-radius: 0; cursor: pointer; margin-bottom: 8px;
+  background: var(--ink); color: var(--bg); font: 11px/1 var(--pix);
+  box-shadow: inset -6px -6px 0 0 var(--gray), inset 6px 6px 0 0 #fff, 0 0 0 var(--px) #000, 0 8px 0 var(--px) #000;
+}
+.create:active:not(:disabled) { transform: translateY(8px); box-shadow: inset -3px -3px 0 0 var(--gray), inset 3px 3px 0 0 #fff, 0 0 0 var(--px) #000; }
+.create:disabled { opacity: .45; cursor: not-allowed; }
+.create:focus-visible { outline: var(--px) dashed var(--orange); outline-offset: 8px; }
+.reveal { display: grid; justify-items: center; gap: 22px; padding: 10px 0 6px; text-align: center; }
+.reveal .emoji {
+  width: 120px; height: 120px; display: grid; place-items: center; font-size: 56px;
+  background: var(--bg-dark); box-shadow: 0 0 0 var(--px) var(--ink);
+}
+.reveal .text { font: 10px/1.8 var(--pix); color: var(--ink); }
+.chip {
+  position: fixed; top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); z-index: 30;
+  display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 14px 0 10px;
+  background: var(--bg-dark); font: 10px var(--pix); color: var(--ink);
+  box-shadow: 0 0 0 var(--px) var(--ink), 3px 3px 0 var(--px) #000;
+}
+.chip .av { font-size: 18px; }
+
+/* --------------------------------------------------------------------------
+   Layout med topplista till höger, rader, rekord och toast
+   -------------------------------------------------------------------------- */
+body { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; align-items: center; gap: 0 56px; padding: 0 20px; }
+.panel {
+  width: min(100%, 340px); margin: 28px 0 44px; padding: 22px 18px 20px; display: grid; gap: 20px; background: #000;
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--ink), 0 var(--px) 0 0 var(--ink),
+    calc(var(--px) * -1) 0 0 0 var(--ink), var(--px) 0 0 0 var(--ink);
+}
+.phead { display: grid; gap: 12px; }
+.leader { font: 12px/1.6 var(--pix); color: var(--orange); text-shadow: 3px 3px 0 #7a4a00; }
+.leader-sub { font: 8px/1.6 var(--pix); color: var(--green); }
+.board { list-style: none; margin: 0; padding: 4px; display: grid; gap: 12px; }
+.row {
+  width: 100%; display: grid; grid-template-columns: 16px 24px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 10px; border: 0; border-radius: 0; background: var(--bg-dark); color: var(--ink);
+  font: 9px/1.4 var(--pix); text-align: left; cursor: pointer; box-shadow: 0 0 0 3px var(--dim);
+}
+.row:not(:disabled):hover { box-shadow: 0 0 0 3px var(--orange); }
+.row.is-active { box-shadow: 0 0 0 3px var(--green); }
+.row:disabled { cursor: not-allowed; }
+.row:focus-visible { outline: var(--px) dashed var(--orange); outline-offset: 6px; }
+.row .rank { color: var(--dim); text-align: center; }
+.row .av { font-size: 16px; text-align: center; }
+.row .who { min-width: 0; display: grid; gap: 6px; }
+.row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row.is-holder .nm::after { content: ' !'; color: var(--orange); }
+.row .sub { font-size: 7px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .badges { font-size: 11px; letter-spacing: 1px; }
+.row .tot { font-size: 8px; color: var(--green); }
+.records { margin: 12px 0 0; display: grid; gap: 12px; }
+.records div { display: grid; gap: 4px; font: 8px/1.6 var(--pix); }
+.records dt { color: var(--dim); }
+.records dd { margin: 0; color: var(--ink); }
+.add {
+  height: 44px; border: 0; border-radius: 0; cursor: pointer; margin-bottom: 8px;
+  background: var(--ink); color: var(--bg); font: 10px/1 var(--pix);
+  box-shadow: inset -5px -5px 0 0 var(--gray), inset 5px 5px 0 0 #fff, 0 0 0 var(--px) #000, 0 8px 0 var(--px) #000;
+}
+.add:active { transform: translateY(8px); box-shadow: inset -3px -3px 0 0 var(--gray), inset 3px 3px 0 0 #fff, 0 0 0 var(--px) #000; }
+.add:focus-visible { outline: var(--px) dashed var(--orange); outline-offset: 8px; }
+.hint { margin: 0; font: 7px/2 var(--pix); color: var(--dim); }
+.cancel { height: 36px; border: 0; background: none; color: var(--dim); cursor: pointer; font: 9px var(--pix); }
+.cancel:hover { color: var(--ink); }
+.toast {
+  position: fixed; left: 50%; bottom: 28px; z-index: 45; padding: 14px 16px; pointer-events: none; white-space: nowrap;
+  background: var(--ink); color: var(--bg); font: 10px/1 var(--pix);
+  box-shadow: 0 0 0 var(--px) #000, 4px 4px 0 var(--px) #000;
+  opacity: 0; transform: translateX(-50%);
+}
+.toast.show { opacity: 1; }
 </style>
 </head>
 
@@ -206,7 +306,7 @@ body[data-state="claimed"] .led {
 <main class="app">
 
   <header class="chrono">
-    <div class="eyebrow">Time claimed</div>
+    <div class="eyebrow" id="chronoLabel">Time claimed</div>
     <div class="time is-frozen" id="time">00:00:00.00</div>
   </header>
 
@@ -229,10 +329,54 @@ body[data-state="claimed"] .led {
   </section>
 </main>
 
+<!-- Topplista -->
+<aside class="panel" id="panel" aria-label="High score">
+  <div class="phead">
+    <div class="eyebrow">High score</div>
+    <div class="leader" id="leader"></div>
+    <div class="leader-sub" id="leaderSub"></div>
+  </div>
+  <ol class="board" id="board"></ol>
+  <div id="recordsWrap" hidden>
+    <div class="eyebrow">Records</div>
+    <dl class="records" id="records"></dl>
+  </div>
+  <button class="add" id="addBtn" type="button">+ Add player</button>
+  <p class="hint" id="hint"></p>
+</aside>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+
 <button class="mute" id="mute" type="button" aria-pressed="false" aria-label="Mute sound" title="Mute (M)">
   <svg class="on" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><path d="M1 4h2l3-3v8L3 6H1z"/><path d="M7 3h1v4H7zM8 2h1v6H8z"/></svg>
   <svg class="off" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><path d="M1 4h2l3-3v8L3 6H1z"/><path d="M7 3h1v1H7zM9 3h1v1H9zM8 4h1v2H8zM7 6h1v1H7zM9 6h1v1H9z"/></svg>
 </button>
+
+<!-- Modal: skapa användare -->
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <form class="dialog" id="nameForm" autocomplete="off">
+    <div id="fields" style="display:grid;gap:22px">
+      <div class="head">
+        <div class="eyebrow">Welcome</div>
+        <h1 id="modalTitle">Create your user</h1>
+        <p>Enter your name and you get a shellfish. Then the game starts.</p>
+      </div>
+      <div class="group">
+        <label class="eyebrow" for="nameInput">Name</label>
+        <input class="input" id="nameInput" type="text" maxlength="20" required placeholder="Your name" spellcheck="false">
+      </div>
+      <button class="create" id="createBtn" type="submit" disabled>Create user</button>
+      <button class="cancel" id="cancelBtn" type="button" hidden>Cancel</button>
+    </div>
+    <div class="reveal" id="reveal" hidden aria-live="polite">
+      <div class="emoji" id="revealEmoji" aria-hidden="true"></div>
+      <div class="text" id="revealText"></div>
+    </div>
+  </form>
+</div>
+
+<!-- Spelaren -->
+<div class="chip" id="playerChip" hidden><span class="av" id="playerAvatar" aria-hidden="true"></span><span id="playerName"></span></div>
 
 <!-- Lager för måsen och pratbubblan -->
 <div class="sky" aria-hidden="true">
@@ -322,6 +466,7 @@ body[data-state="claimed"] .led {
     hiddenDelayMs: [2500, 10000],   // dold, slumpad väntetid från CLAIMED tills måsen kommer
     pressDepthPx: 10,               // hur djupt knappen sjunker (synkas till CSS --depth)
     bubbleMs: 1300,                 // hur länge "mine"-bubblan syns
+    fun: { blinkMs: 2000, marathonMs: 10000, regularClaims: 10 },   // gränser för märkena (badges)
     volume: 0.8,                    // 0..1 huvudvolym för synt-ljuden
 
     voice: {
@@ -550,32 +695,87 @@ body[data-state="claimed"] .led {
   }
   function stopClock() { cancelAnimationFrame(rafId); }
 
-  /* ---------- Rekord (localStorage) ---------- */
-  function readStreaks() {
-    // Egna nycklar: tidigare versioner räknade unclaimed-tid under 'last' / 'longest'
-    const last = parseFloat(store.get('claimedLast')), best = parseFloat(store.get('claimedLongest'));
-    return { last: isNaN(last) ? null : last, best: isNaN(best) ? null : best };
+  /* ---------- Spelare, poäng och märken (localStorage) ----------
+     players[] = { id, name, avatar, total, claims, best, shortest, last, moves, badges }
+     Alla tider i ms. total = summan av alla claimed-streaks = poängen på topplistan.
+     Flera spelare delar samma sida (turas om). En backend kan senare ersätta
+     loadPlayers/savePlayers och recordSession. */
+  const AVATARS = [
+    { emoji: '🦀', name: 'Crab' }, { emoji: '🦞', name: 'Lobster' }, { emoji: '🦐', name: 'Shrimp' },
+    { emoji: '🦪', name: 'Oyster' }, { emoji: '🐚', name: 'Whelk' },
+  ];
+
+  // Märken ("badges"). test(spelare, sessionens tid i ms, måsens rörelse) körs när en session slutar.
+  const BADGES = {
+    first:    { emoji: '🥇', name: 'First claim',  test: () => true },
+    blink:    { emoji: '⚡', name: 'Blink',        test: (p, ms) => ms < CONFIG.fun.blinkMs },
+    marathon: { emoji: '🏃', name: 'Marathon',     test: (p, ms) => ms >= CONFIG.fun.marathonMs },
+    regular:  { emoji: '🔟', name: 'Regular',      test: (p) => p.claims >= CONFIG.fun.regularClaims },
+    dive:     { emoji: '🦅', name: 'Dived on',     test: (p, ms, mv) => mv === 'dive' },
+    hover:    { emoji: '🫣', name: 'Hovered over', test: (p, ms, mv) => mv === 'hover' },
+    snatch:   { emoji: '💨', name: 'Snatched',     test: (p, ms, mv) => mv === 'snatch' },
+  };
+
+  let players = [];
+  let activeId = null;     // spelaren som står på tur att trycka
+  let holderId = null;     // spelaren som håller knappen just nu (claimed)
+
+  function newPlayer(name, avatar) {
+    return {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name, avatar, total: 0, claims: 0, best: 0, shortest: null, last: null,
+      moves: { dive: 0, hover: 0, snatch: 0 }, badges: {},
+    };
   }
+  function loadPlayers() {
+    if (params.has('reset')) ['players', 'active', 'player'].forEach((k) => store.set(k, ''));   // ?reset nollställer allt
+    try {
+      const raw = JSON.parse(store.get('players') || 'null');
+      if (Array.isArray(raw)) {
+        players = raw.filter((p) => p && typeof p.name === 'string' && AVATARS[p.avatar]).map((p) => Object.assign(newPlayer(p.name, p.avatar), p));
+      } else {                                           // migrering från versionen med en enda spelare
+        const old = JSON.parse(store.get('player') || 'null');
+        if (old && old.name && AVATARS[old.avatar]) players = [newPlayer(old.name, old.avatar)];
+      }
+    } catch { players = []; }
+    activeId = store.get('active');
+    if (!players.some((p) => p.id === activeId)) activeId = players.length ? players[0].id : null;
+  }
+  function savePlayers() { store.set('players', JSON.stringify(players)); store.set('active', activeId || ''); }
+  const byId = (id) => players.find((p) => p.id === id) || null;
+  loadPlayers();
+
+  /** Statistiken under kronografen gäller den som håller knappen, annars den som står på tur */
   function renderStats() {
-    const { last, best } = readStreaks();
-    el.lastVal.textContent = last === null ? '--:--:--.--' : fmt(last);
-    el.longestVal.textContent = best === null ? '--:--:--.--' : fmt(best);
+    const p = byId(holderId) || byId(activeId);
+    el.lastVal.textContent = p && p.last !== null ? fmt(p.last) : '--:--:--.--';
+    el.longestVal.textContent = p && p.best > 0 ? fmt(p.best) : '--:--:--.--';
   }
-  /** Sparar streaken. Returnerar true om det blev nytt rekord. */
-  function saveStreak(ms) {
-    const { best } = readStreaks();
-    store.set('claimedLast', ms);
-    const isRecord = best === null || ms > best;
-    if (isRecord) store.set('claimedLongest', ms);
-    renderStats();
-    return isRecord;
+
+  /** En avslutad session läggs till spelarens totaltid. Returnerar nytt rekord och nya märken. */
+  function recordSession(ms, move) {
+    const p = byId(holderId);
+    if (!p) return { isRecord: false, earned: [], player: null };
+    const isRecord = ms > p.best;
+    p.total += ms; p.claims += 1; p.last = ms;
+    if (isRecord) p.best = ms;
+    p.shortest = p.shortest === null ? ms : Math.min(p.shortest, ms);
+    if (move && move in p.moves) p.moves[move] += 1;
+    const earned = [];
+    for (const [key, b] of Object.entries(BADGES)) {
+      if (!p.badges[key] && b.test(p, ms, move)) { p.badges[key] = true; earned.push(b); }
+    }
+    savePlayers();
+    return { isRecord, earned, player: p };
   }
+
+  const longestBase = el.longestLabel.textContent;
   function flashRecord() {
     el.longestStat.classList.remove('record');
     void el.longestStat.offsetWidth;               // starta om animationen
     el.longestStat.classList.add('record');
     el.longestLabel.textContent = 'New record';
-    setTimeout(() => { el.longestStat.classList.remove('record'); el.longestLabel.textContent = 'Longest streak'; }, 2600);
+    setTimeout(() => { el.longestStat.classList.remove('record'); el.longestLabel.textContent = longestBase; }, 2600);
   }
 
   /* ---------- UI-läge ---------- */
@@ -591,6 +791,8 @@ body[data-state="claimed"] .led {
      Knapptryck
      ======================================================================== */
   function press() {
+    const p = byId(activeId);
+    if (!p) return;                                  // spelet startar först när en användare är skapad
     audio.ensure();                                  // låser upp ljudet via användargest
     if (state !== 'unclaimed') {                     // redan nedtryckt: den rör sig inte, bara en liten skälvning
       el.btn.animate(
@@ -598,9 +800,11 @@ body[data-state="claimed"] .led {
         { duration: 120, easing: 'ease-out' });
       return;
     }
+    holderId = p.id;                                 // den här spelaren håller nu knappen
     state = 'claimed';
     setUI(true);
     audio.press();
+    renderChrono(); renderBoard();
     startTime = performance.now();                   // kronografen börjar räkna från noll
     startClock();
     scheduleReset();
@@ -639,9 +843,13 @@ body[data-state="claimed"] .led {
     const elapsed = performance.now() - startTime;
     stopClock();
     renderTime(elapsed);
-    if (saveStreak(elapsed)) flashRecord();
+    const res = recordSession(elapsed, lastBehavior);   // läggs till spelarens totaltid
+    if (res.isRecord) flashRecord();
     state = 'unclaimed';
     setUI(false);
+    holderId = null;
+    renderChrono(); renderStats(); renderBoard();
+    res.earned.forEach((bd, i) => setTimeout(() => toast(bd.emoji + ' ' + res.player.name + ': ' + bd.name + '!'), 700 + i * 2000));
     audio.snap();
     showBubble();
     say('mine');
@@ -744,8 +952,168 @@ body[data-state="claimed"] .led {
   }
   el.mute.addEventListener('click', () => { audio.setMuted(!audio.muted); syncMute(); });
   addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLInputElement) return;
     if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey && !e.altKey) { audio.setMuted(!audio.muted); syncMute(); }
   });
+
+  /* ========================================================================
+     Spelare: modal, topplista och roliga rekord
+     ======================================================================== */
+  const ui = {
+    app: document.querySelector('main'), panel: $('panel'), modal: $('modal'), form: $('nameForm'), input: $('nameInput'),
+    create: $('createBtn'), cancel: $('cancelBtn'), fields: $('fields'), reveal: $('reveal'),
+    revealEmoji: $('revealEmoji'), revealText: $('revealText'),
+    chip: $('playerChip'), chipAvatar: $('playerAvatar'), chipName: $('playerName'),
+    chronoLabel: $('chronoLabel'), leader: $('leader'), leaderSub: $('leaderSub'), board: $('board'),
+    recordsWrap: $('recordsWrap'), records: $('records'), addBtn: $('addBtn'), hint: $('hint'), toast: $('toast'),
+  };
+  const mk = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;   // textContent: inget som skrivs in tolkas som HTML
+    return n;
+  };
+  /** Kort tid: "8.4 s" eller "2:05 min" */
+  const short = (ms) => ms < 60000 ? (ms / 1000).toFixed(1) + ' s' : Math.floor(ms / 60000) + ':' + pad(Math.floor(ms / 1000) % 60) + ' min';
+
+  const chronoBase = ui.chronoLabel.textContent;
+  /** Under en claim står det vem som håller knappen: "Time claimed 🦐 Emma" */
+  function renderChrono() {
+    const h = byId(holderId);
+    ui.chronoLabel.textContent = chronoBase + (h ? ' ' + AVATARS[h.avatar].emoji + ' ' + h.name : '');
+  }
+
+  /** Spelarchippet: vem som står på tur */
+  function showPlayer() {
+    const p = byId(activeId);
+    ui.chip.hidden = !p;
+    if (!p) return;
+    ui.chipAvatar.textContent = AVATARS[p.avatar].emoji;
+    ui.chipName.textContent = p.name;
+  }
+
+  let toastTimer = 0;
+  function toast(msg) {
+    ui.toast.textContent = msg;
+    ui.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => ui.toast.classList.remove('show'), 2400);
+  }
+
+  /** Topplistan, sorterad på totaltid, och rekorden under den */
+  function renderBoard() {
+    const sorted = [...players].sort((a, b) => b.total - a.total || b.claims - a.claims);
+    const lead = sorted[0];
+    if (!lead) { ui.leader.textContent = 'No players yet'; ui.leaderSub.textContent = 'Create a user to start'; }
+    else if (lead.total <= 0) { ui.leader.textContent = 'Nobody leads yet'; ui.leaderSub.textContent = 'Claim the button to get on the board'; }
+    else {
+      ui.leader.textContent = '👑 ' + lead.name + ' leads';
+      ui.leaderSub.textContent = fmt(lead.total) + (sorted[1] ? ' · +' + short(lead.total - sorted[1].total) + ' ahead' : '');
+    }
+
+    ui.board.textContent = '';
+    sorted.forEach((p, i) => {
+      const b = mk('button', 'row');
+      b.type = 'button';
+      b.classList.toggle('is-active', p.id === activeId);
+      b.classList.toggle('is-holder', p.id === holderId);
+      b.setAttribute('aria-pressed', String(p.id === activeId));
+      b.disabled = state === 'claimed';                  // man byter spelare först när knappen är unclaimed
+      b.title = state === 'claimed' ? 'Wait until the button is unclaimed' : 'Play as ' + p.name;
+
+      const who = mk('span', 'who');
+      who.append(mk('span', 'nm', p.name),
+                 mk('span', 'sub', p.claims + (p.claims === 1 ? ' claim' : ' claims') + (p.best > 0 ? ' · best ' + short(p.best) : '')));
+      const earned = Object.keys(BADGES).filter((k) => p.badges[k]);
+      if (earned.length) {
+        const bd = mk('span', 'badges', earned.map((k) => BADGES[k].emoji).join(' '));
+        bd.title = earned.map((k) => BADGES[k].emoji + ' ' + BADGES[k].name).join(', ');
+        who.append(bd);
+      }
+      b.append(mk('span', 'rank', String(i + 1)), mk('span', 'av', AVATARS[p.avatar].emoji), who, mk('span', 'tot', fmt(p.total)));
+      b.addEventListener('click', () => {
+        if (state === 'claimed') return;
+        activeId = p.id; savePlayers(); showPlayer(); renderStats(); renderBoard();
+      });
+      const li = mk('li');
+      li.append(b);
+      ui.board.append(li);
+    });
+    renderRecords();
+  }
+
+  /** Roliga rekord över alla spelare */
+  function renderRecords() {
+    ui.records.textContent = '';
+    const add = (label, value) => { const d = mk('div'); d.append(mk('dt', '', label), mk('dd', '', value)); ui.records.append(d); };
+    const longest = players.filter((p) => p.best > 0).sort((a, b) => b.best - a.best)[0];
+    const quickest = players.filter((p) => p.shortest !== null).sort((a, b) => a.shortest - b.shortest)[0];
+    const mostRobbed = players.filter((p) => p.claims > 0).sort((a, b) => b.claims - a.claims)[0];
+    const mv = { dive: 0, hover: 0, snatch: 0 };
+    players.forEach((p) => { for (const k in mv) mv[k] += p.moves[k] || 0; });
+    if (longest) add('🏆 Longest streak', longest.name + ' · ' + short(longest.best));
+    if (quickest) add('⚡ Quickest robbery', quickest.name + ' · ' + short(quickest.shortest));
+    if (mostRobbed) add('🪤 Most robbed', mostRobbed.name + ' · ' + mostRobbed.claims + '×');
+    if (mv.dive + mv.hover + mv.snatch) add('🐦 Gull moves', 'Dive ' + mv.dive + ' · Hover ' + mv.hover + ' · Snatch ' + mv.snatch);
+    ui.recordsWrap.hidden = !ui.records.children.length;
+  }
+
+  ui.hint.textContent = 'Badges: ' + BADGES.blink.emoji + ' robbed in under ' + CONFIG.fun.blinkMs / 1000 + ' s · ' +
+    BADGES.marathon.emoji + ' held ' + CONFIG.fun.marathonMs / 1000 + ' s+ · ' + BADGES.regular.emoji + ' ' + CONFIG.fun.regularClaims +
+    ' claims · ' + BADGES.dive.emoji + ' ' + BADGES.hover.emoji + ' ' + BADGES.snatch.emoji + ' first time robbed by Dive, Hover, Snatch';
+
+  /* ---------- Modalen: skapa användare ---------- */
+  let creating = false;
+  function openModal() {
+    creating = false;
+    ui.input.value = ''; ui.create.disabled = true;
+    ui.fields.hidden = false; ui.reveal.hidden = true;
+    ui.cancel.hidden = players.length === 0;             // första användaren går inte att hoppa över
+    ui.modal.hidden = false;
+    ui.app.inert = true; ui.panel.inert = true;          // inert: UI:t bakom modalen går inte att nå
+    setTimeout(() => ui.input.focus(), 0);
+  }
+  function closeModal() {
+    ui.modal.hidden = true;
+    ui.app.inert = false; ui.panel.inert = false;
+  }
+
+  // "Create user" är avstängd tills ett namn är ifyllt
+  ui.input.addEventListener('input', () => { ui.create.disabled = !ui.input.value.trim(); });
+  ui.cancel.addEventListener('click', closeModal);
+  ui.addBtn.addEventListener('click', openModal);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !ui.modal.hidden && players.length && !creating) closeModal(); });
+
+  ui.form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = ui.input.value.trim().slice(0, 20);
+    if (!name || creating) return;
+    creating = true;
+    audio.ensure();                                      // klicket är en användargest: låser upp ljudet
+
+    // Slumpar skaldjuret: bläddrar snabbt förbi alla fem och landar på ett
+    const pick = Math.floor(Math.random() * AVATARS.length);
+    ui.fields.hidden = true; ui.reveal.hidden = false;
+    ui.revealText.textContent = 'Creating user...';
+    for (let i = 0; i < 12; i++) { ui.revealEmoji.textContent = AVATARS[i % AVATARS.length].emoji; await wait(70); }
+    ui.revealEmoji.textContent = AVATARS[pick].emoji;
+    ui.revealText.textContent = 'Welcome, ' + name + ' the ' + AVATARS[pick].name + '!';
+    audio.snap();
+    await wait(1100);
+
+    const p = newPlayer(name, pick);
+    players.push(p);
+    activeId = p.id;                                     // den nya spelaren står på tur
+    savePlayers();
+    showPlayer(); renderStats(); renderBoard();
+    closeModal();
+    el.btn.focus();
+  });
+
+  renderBoard();
+  showPlayer();
+  if (players.length) ui.modal.hidden = true;            // återkommande besökare hoppar över modalen
+  else openModal();
 
   /* ---------- Start ---------- */
   syncMute();
