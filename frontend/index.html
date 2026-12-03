@@ -19,6 +19,20 @@
   <button type="button" data-theme-choice="8bit" aria-pressed="false">8-bit</button>
 </nav>
 
+<dialog id="joinDialog" class="join-dialog raised" aria-labelledby="joinTitle" aria-describedby="joinHint">
+  <div class="titlebar"><span class="icon">U</span><span class="title">Unclaimed.exe</span></div>
+  <div class="join-content">
+    <h2 id="joinTitle">Choose a username</h2>
+    <p id="joinHint">Pick a name to join the game.</p>
+    <form id="userForm" class="identity">
+      <label for="username">Username</label>
+      <input id="username" name="username" maxlength="24" autocomplete="nickname" aria-describedby="joinError" required autofocus>
+      <button type="submit">Join</button>
+    </form>
+    <p id="joinError" role="alert"></p>
+  </div>
+</dialog>
+
 <main class="app">
   <div class="window raised">
     <div class="titlebar">
@@ -28,11 +42,6 @@
     </div>
     <div class="menubar"><span>File</span><span>Edit</span><span>View</span><span>Help</span></div>
     <div class="content">
-      <form id="userForm" class="identity">
-        <label for="username">Choose a username</label>
-        <input id="username" name="username" maxlength="24" autocomplete="nickname" required>
-        <button type="submit">Join</button>
-      </form>
       <p id="identity" hidden></p>
       <p id="message" role="status" aria-live="polite">Connecting...</p>
       <div class="timefield">

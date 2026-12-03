@@ -57,9 +57,13 @@ function apply(next: Snapshot): void {
   connection();
 }
 
+ui.joinDialog.addEventListener('cancel', event => event.preventDefault());
+
 ui.form.addEventListener('submit', event => {
   event.preventDefault();
   const submit = ui.form.querySelector('button');
+  const joinError = element('joinError', HTMLParagraphElement);
+  joinError.textContent = '';
   if (submit) submit.disabled = true;
   void request<{ user: User }>('/users', { username: ui.username.value }).then(result => {
     user = result.user;
@@ -67,7 +71,9 @@ ui.form.addEventListener('submit', event => {
     connection();
     if (snapshot) gull.update(snapshot.claim, user.id, snapshot.serverTime);
     message('Click the button to claim it.');
-  }).catch(report).finally(() => { if (submit) submit.disabled = false; });
+  }).catch(error => {
+    joinError.textContent = error instanceof Error ? error.message : 'An unexpected error occurred.';
+  }).finally(() => { if (submit) submit.disabled = false; });
 });
 
 ui.button.addEventListener('click', () => {
@@ -82,6 +88,7 @@ ui.button.addEventListener('click', () => {
     if (error instanceof RequestError && error.status === 401) {
       user = null;
       renderIdentity(null);
+      element('joinError', HTMLParagraphElement).textContent = error.message;
     }
     report(error);
   }).finally(() => { pending = false; connection(); });

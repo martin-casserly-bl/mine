@@ -3,6 +3,20 @@
 .identity label { width: 100%; }
 input { min-width: 0; flex: 1; font: inherit; padding: 5px; }
 .identity button { font: inherit; padding: 5px 12px; }
+.join-dialog {
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 3px;
+  border: 0;
+  background: var(--face);
+  color: var(--ink);
+  font: inherit;
+}
+.join-dialog::backdrop { background: rgba(0, 0, 0, .6); }
+.join-content { display: grid; gap: 12px; padding: 18px; }
+.join-content h2 { margin: 0; font-size: 16px; }
+#joinError { color: #a00000; }
+#joinError:empty { display: none; }
 p { margin: 0; overflow-wrap: anywhere; }
 #message { min-height: 2.6em; }
 #message[data-error="true"] { color: #a00000; }
@@ -197,6 +211,15 @@ body[data-theme="8bit"] .identity button {
   font: 8px var(--pix);
   box-shadow: inset -4px -4px 0 var(--gray), inset 4px 4px 0 #fff, 0 0 0 var(--px) #000;
 }
+body[data-theme="8bit"] .join-dialog {
+  padding: 16px;
+  background: #000;
+  color: var(--ink);
+  box-shadow: 0 calc(var(--px) * -1) 0 var(--ink), 0 var(--px) 0 var(--ink), calc(var(--px) * -1) 0 0 var(--ink), var(--px) 0 0 var(--ink);
+}
+body[data-theme="8bit"] .join-content { gap: 16px; padding: 0; }
+body[data-theme="8bit"] .join-content h2 { color: var(--green); font: 10px/1.7 var(--pix); }
+body[data-theme="8bit"] #joinError { color: var(--orange); }
 body[data-theme="8bit"] .statusbar { grid-template-columns: 1fr auto; gap: 6px; padding-top: 6px; }
 body[data-theme="8bit"] .pane { gap: 6px; padding: 4px; min-height: 24px; box-shadow: 0 0 0 2px var(--dim); }
 body[data-theme="8bit"] .led {

@@ -3,6 +3,7 @@ import { element, formatTime } from './format';
 
 export const ui = {
   button: element('btn', HTMLButtonElement),
+  joinDialog: element('joinDialog', HTMLDialogElement),
   form: element('userForm', HTMLFormElement),
   username: element('username', HTMLInputElement),
   time: element('time', HTMLDivElement),
@@ -15,7 +16,8 @@ export function message(text: string, error = false): void {
 }
 
 export function renderIdentity(user: User | null): void {
-  ui.form.hidden = user !== null;
+  if (user && ui.joinDialog.open) ui.joinDialog.close();
+  else if (!user && !ui.joinDialog.open) ui.joinDialog.showModal();
   const identity = element('identity', HTMLParagraphElement);
   identity.hidden = user === null;
   identity.textContent = user ? `Playing as ${user.username}` : '';

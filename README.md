@@ -18,7 +18,8 @@ npm run dev
 Open the Vite URL printed in the terminal (normally `http://localhost:5200`).
 Vite proxies `/api` to the backend on port 3000. Use a second browser or private
 window to play as another user; tabs in the same browser share their identity.
-Choose a username to create a user. Usernames are unique (ASCII case-insensitive),
+New users choose a username in a dialog before joining the game. Existing sessions
+enter directly. Usernames are unique (ASCII case-insensitive),
 1-24 characters, and allow letters, numbers, spaces, underscores and hyphens.
 
 ```sh
