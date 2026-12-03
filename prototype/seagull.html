@@ -260,6 +260,7 @@ body[data-state="claimed"] .led {
     volume: 0.8,                    // 0..1 huvudvolym för synt-ljuden
 
     voice: {
+      file: 'Mine.m4a',             // ljudfil i samma mapp som html-filen. Tom sträng = använd bara röst/syntes
       useSpeech: true,              // false = alltid syntetiserat "mine"
       pitch: 1.9,                   // 0..2, högt = Nemo-mås
       rate: 1.3,                    // 0.1..10
@@ -308,6 +309,13 @@ body[data-state="claimed"] .led {
      syntetiserat "mine" som reserv om rösten saknas, blockeras eller är tyst.
      AudioContext skapas först vid första klicket (webbläsarens autoplay-regler).
      ======================================================================== */
+  // "mine" som ljudfil. Spelas via ett vanligt Audio-element, som fungerar även från file://.
+  // AAC i en M4A-fil stöds av Chrome, Edge, Firefox och Safari.
+  const mineSound = (() => {
+    if (!CONFIG.voice.file) return null;
+    try { const a = new Audio(CONFIG.voice.file); a.preload = 'auto'; return a; } catch { return null; }
+  })();
+
   const audio = (() => {
     let ctx = null, master = null, noise = null;
     let muted = store.get('muted') === '1';
@@ -417,14 +425,27 @@ body[data-state="claimed"] .led {
       setMuted(m) {
         muted = m; store.set('muted', m ? '1' : '0');
         if (master) master.gain.value = m ? 0 : CONFIG.volume;
-        if (m) { try { window.speechSynthesis && speechSynthesis.cancel(); } catch { /* ignorera */ } }
+        if (m) { try { mineSound && mineSound.pause(); window.speechSynthesis && speechSynthesis.cancel(); } catch { /* ignorera */ } }
       },
     };
   })();
 
-  /** Måsen säger "mine". Talsyntes först, syntetiserat läte om den saknas, blockeras eller är tyst. */
+  /** Måsen säger "mine": ljudfilen först. Saknas eller blockeras den tar talsyntesen över, och sist ett syntetiserat läte. */
   function say(text) {
     if (audio.muted) return;
+    if (mineSound) {
+      try {
+        mineSound.currentTime = 0;
+        const p = mineSound.play();
+        if (p && p.catch) p.catch(() => speak(text));
+        return;
+      } catch { /* faller igenom till röst */ }
+    }
+    speak(text);
+  }
+
+  /** Reserv: webbläsarens talsyntes, annars ett syntetiserat "mi-ne" */
+  function speak(text) {
     let started = false, fellBack = false;
     const fallback = () => { if (!fellBack) { fellBack = true; audio.mine(); } };
     try {
