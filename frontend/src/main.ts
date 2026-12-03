@@ -1,0 +1,102 @@
+import type { Snapshot, User } from '../../shared/types';
+import { request, RequestError } from './api';
+import { createAudio } from './audio';
+import { element, formatTime } from './format';
+import { createSeagull } from './seagull';
+import { message, renderConnection, renderIdentity, renderSnapshot, ui } from './view';
+
+let user: User | null = null;
+let snapshot: Snapshot | null = null;
+let receivedAt = performance.now();
+let online = false;
+let pending = false;
+const audio = createAudio();
+const report = (error: unknown) => message(error instanceof Error ? error.message : 'An unexpected error occurred.', true);
+const connection = () => renderConnection(online, user, pending);
+const gull = createSeagull(async claimId => {
+  try {
+    apply(await request<Snapshot>('/claims/cancel', { claimId }));
+    return true;
+  } catch (error) {
+    if (error instanceof RequestError && error.status === 409) return false;
+    throw error;
+  }
+}, () => { void audio.mine(); }, report);
+
+function apply(next: Snapshot): void {
+  if (snapshot && (next.revision < snapshot.revision || (next.revision === snapshot.revision && next.serverTime < snapshot.serverTime))) return;
+  snapshot = next;
+  receivedAt = performance.now();
+  renderSnapshot(next);
+  gull.update(next.claim, user?.id, next.serverTime);
+}
+
+ui.form.addEventListener('submit', event => {
+  event.preventDefault();
+  const submit = ui.form.querySelector('button');
+  if (submit) submit.disabled = true;
+  void request<{ user: User }>('/users', { username: ui.username.value }).then(result => {
+    user = result.user;
+    renderIdentity(user);
+    connection();
+    if (snapshot) gull.update(snapshot.claim, user.id, snapshot.serverTime);
+    message('Click the button to claim it.');
+  }).catch(report).finally(() => { if (submit) submit.disabled = false; });
+});
+
+ui.button.addEventListener('click', () => {
+  if (pending || !online || !user) return;
+  audio.unlock();
+  pending = true;
+  connection();
+  void request<Snapshot>('/claims', {}).then(next => {
+    apply(next);
+    message('The seagull is watching...');
+  }).catch(error => {
+    if (error instanceof RequestError && error.status === 401) {
+      user = null;
+      renderIdentity(null);
+    }
+    report(error);
+  }).finally(() => { pending = false; connection(); });
+});
+
+function tick(): void {
+  const elapsed = snapshot?.claim ? snapshot.serverTime - snapshot.claim.startedAt + performance.now() - receivedAt : snapshot?.lastTimeClaimed ?? 0;
+  ui.time.textContent = formatTime(elapsed);
+  requestAnimationFrame(tick);
+}
+
+async function start(): Promise<void> {
+  try {
+    ({ user } = await request<{ user: User | null }>('/me'));
+    renderIdentity(user);
+    const events = new EventSource('/api/events');
+    events.onmessage = event => {
+      try {
+        apply(JSON.parse(event.data) as Snapshot);
+        if (!online) message(user ? 'Click the button to claim it.' : 'Choose a username to join.');
+        online = true;
+        connection();
+      } catch (error) { report(error); }
+    };
+    events.onerror = () => {
+      online = false;
+      connection();
+      message('Connection lost. Reconnecting automatically...', true);
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') void request<Snapshot>('/state').then(apply).catch(report);
+    });
+  } catch (error) {
+    report(error);
+    setTimeout(() => { void start(); }, 3000);
+  }
+}
+
+const clock = element('clock', HTMLSpanElement);
+const tickClock = () => { clock.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
+tickClock();
+setInterval(tickClock, 10000);
+tick();
+void start();

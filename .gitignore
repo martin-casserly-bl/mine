@@ -1,4 +1,8 @@
 # Logs
+data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
 logs
 *.log
 npm-debug.log*

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mine - Unclaimed</title>
+<meta name="color-scheme" content="light">
+
+<link rel="stylesheet" href="/src/prototype.css">
+<link rel="stylesheet" href="/src/app.css">
+</head>
+
+<body data-state="unclaimed">
+<main class="app">
+  <div class="window raised">
+    <div class="titlebar">
+      <span class="icon">U</span>
+      <span class="title">Unclaimed.exe</span>
+      <span class="tb">_</span><span class="tb">&#9633;</span><span class="tb">&#215;</span>
+    </div>
+    <div class="content">
+      <form id="userForm" class="identity">
+        <label for="username">Choose a username</label>
+        <input id="username" name="username" maxlength="24" autocomplete="nickname" required>
+        <button type="submit">Join</button>
+      </form>
+      <p id="identity" hidden></p>
+      <p id="message" role="status" aria-live="polite">Connecting...</p>
+      <div class="timefield">
+        <div class="eyebrow">Time claimed:</div>
+        <div class="time is-frozen" id="time">00:00:00.00</div>
+      </div>
+      <p id="owner">No current claimer</p>
+      <button class="btn" id="btn" type="button" aria-pressed="false" disabled><span id="label">UNCLAIMED</span></button>
+
+      <fieldset class="stats">
+        <legend>Streaks</legend>
+        <div class="stat">
+          <div class="eyebrow">Last claimed streak:</div>
+          <div class="val" id="lastVal">--:--:--.--</div>
+        </div>
+        <div class="stat" id="longestStat">
+          <div class="eyebrow" id="longestLabel">Longest streak:</div>
+          <div class="val" id="longestVal">--:--:--.--</div>
+        </div>
+      </fieldset>
+      <section aria-labelledby="leaderboardTitle">
+        <h1 id="leaderboardTitle">Leaderboard - Top 10</h1>
+        <table>
+          <thead><tr><th scope="col">User</th><th scope="col">Clicks</th><th scope="col">Time claimed</th></tr></thead>
+          <tbody id="leaderboard"></tbody>
+        </table>
+      </section>
+    </div>
+
+    <div class="statusbar">
+      <div class="pane"><i class="led"></i><span class="st"></span></div>
+      <div class="pane" id="connection">Connecting</div>
+    </div>
+  </div>
+</main>
+
+<!-- Aktivitetsfältet -->
+<div class="taskbar">
+  <div class="start"><span class="flag"><i></i><i></i><i></i><i></i></span>Start</div>
+  <div class="task">Unclaimed.exe</div>
+  <div class="spacer"></div>
+  <div class="tray">
+    <button class="mute" id="mute" type="button" aria-pressed="false" aria-label="Mute sound" title="Mute (M)">
+      <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="square" aria-hidden="true"><path d="M3 9.5v5h4l5 4v-13l-5 4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></svg>
+      <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="square" aria-hidden="true"><path d="M3 9.5v5h4l5 4v-13l-5 4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+    </button>
+    <span id="clock">12:00</span>
+  </div>
+</div>
+
+<!-- Lager för måsen och pratbubblan -->
+<div class="sky" aria-hidden="true">
+  <div class="gull" id="gull">
+    <!-- Fiskmås i profil, vänd åt höger. Näbbspetsen ligger på (130, 43). -->
+    <svg viewBox="0 0 140 90" width="140" height="90">
+      <g class="wing far"><path class="top" d="M60 46 C52 20 30 8 4 8 C22 22 36 36 56 50 Z"/><path class="tip" d="M4 8 C14 9 22 12 28 17 C20 16 10 14 4 8 Z"/></g>
+      <path class="body" d="M32 46 L6 40 L9 55 L34 55 Z"/>                 <!-- stjärt -->
+      <ellipse class="body" cx="62" cy="50" rx="34" ry="14"/>             <!-- kropp -->
+      <g class="wing near"><path class="top" d="M60 46 C52 20 30 8 4 8 C22 22 36 36 56 50 Z"/><path class="tip" d="M4 8 C14 9 22 12 28 17 C20 16 10 14 4 8 Z"/></g>
+      <g id="head">
+        <circle class="body" cx="100" cy="40" r="11"/>
+        <path d="M109 38 L130 43 L110 47 Z" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/>
+        <circle cx="103" cy="38" r="1.9" fill="#000"/>
+      </g>
+    </svg>
+  </div>
+  <div class="bubble" id="bubble">mine</div>
+</div>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

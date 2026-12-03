@@ -1,0 +1,22 @@
+.window { width: min(100%, 520px); }
+.identity { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.identity label { width: 100%; }
+input { min-width: 0; flex: 1; font: inherit; padding: 5px; }
+.identity button { font: inherit; padding: 5px 12px; }
+p { margin: 0; overflow-wrap: anywhere; }
+#message { min-height: 2.6em; }
+#message[data-error="true"] { color: #a00000; }
+.btn:disabled { cursor: not-allowed; color: #555; }
+h1 { font-size: 13px; margin: 0 0 8px; }
+table { width: 100%; border-collapse: collapse; background: white; }
+th, td { padding: 5px; text-align: left; border: 1px solid var(--shadow); overflow-wrap: anywhere; }
+td:first-child { max-width: 160px; }
+td:not(:first-child) { font-family: var(--mono); white-space: nowrap; text-align: right; }
+[hidden] { display: none !important; }
+@media (max-width: 380px) {
+  .content { padding: 8px 4px; }
+  th, td { padding: 4px 2px; font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gull .wing { animation: none; }
+}
