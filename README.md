@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal (normally `http://localhost:5173`).
+Open the Vite URL printed in the terminal (normally `http://localhost:5200`).
 Vite proxies `/api` to the backend on port 3000. Use a second browser or private
 window to play as another user; tabs in the same browser share their identity.
 Choose a username to create a user. Usernames are unique (ASCII case-insensitive),
