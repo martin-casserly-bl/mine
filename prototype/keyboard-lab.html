@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tangentbordslabbet — tre sätt att skriva sitt namn</title>
+  <style>
+    :root {
+      --ink: #292621;
+      --paper: #f5f2e9;
+      --orange: #e85d28;
+      --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font-family: system-ui, sans-serif; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #222; outline-offset: 3px; }
+    .wrap { max-width: 1540px; margin: auto; padding: 28px clamp(18px, 4vw, 64px) 68px; }
+    .topbar {
+      display: flex; justify-content: space-between; gap: 20px; padding-bottom: 20px;
+      border-bottom: 1px solid #c8c0b2; font: 700 11px var(--mono); letter-spacing: .12em; text-transform: uppercase;
+    }
+    .topbar span:last-child { color: #777064; text-align: right; }
+    header { display: flex; justify-content: space-between; align-items: end; gap: 30px; padding: 54px 0 42px; }
+    .eyebrow { margin: 0 0 14px; color: #a44c2d; font: 700 11px var(--mono); letter-spacing: .13em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(42px, 5.7vw, 78px); line-height: .96; letter-spacing: -.065em; }
+    h1 span { color: var(--orange); }
+    .intro { max-width: 360px; margin: 0 0 3px; color: #655f56; font-size: 15px; line-height: 1.6; }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .card { min-width: 0; overflow: hidden; border: 1px solid #d5cfc2; border-radius: 15px; background: #fffcf5; }
+    .card-head { min-height: 142px; padding: 24px 24px 20px; }
+    .card-kicker { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 16px; color: #827a6e; font: 700 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+    h2 { margin: 0 0 6px; font-size: 23px; letter-spacing: -.045em; }
+    .description { margin: 0; color: #71695d; font-size: 13px; line-height: 1.45; }
+    .scene { position: relative; height: 190px; overflow: hidden; display: grid; place-items: center; }
+    .scene-label { position: absolute; top: 16px; left: 18px; font: 700 10px var(--mono); letter-spacing: .09em; text-transform: uppercase; opacity: .7; }
+    .stamp-scene { background: #f5d9ae; }
+    .gull-scene { background: #cde7e2; }
+    .party-scene { background: #e8d9ed; }
+    .reaction { position: relative; display: grid; place-items: center; }
+    .stamp {
+      width: 95px; height: 95px; display: grid; place-items: center; border: 4px double #b54d29;
+      border-radius: 8px; color: #b54d29; background: #fff7e6; box-shadow: 6px 6px 0 #e6bc89;
+      font: 700 48px var(--mono); transform: rotate(-8deg);
+    }
+    .stamp.animate { animation: stamp .38s ease-out; }
+    @keyframes stamp { 0% { transform: translateY(-42px) rotate(8deg) scale(1.25); opacity: .3; } 55% { transform: translateY(3px) rotate(-8deg) scale(.93); } }
+    .machine-line { position: absolute; bottom: 20px; width: 200px; border-bottom: 2px dashed #d1a878; }
+    .gull { width: 145px; height: 112px; overflow: visible; }
+    .gull.animate { animation: peck .45s ease-in-out; transform-origin: 50% 75%; }
+    @keyframes peck { 40% { transform: translate(10px, 14px) rotate(16deg); } 70% { transform: rotate(-7deg); } }
+    .bubble {
+      position: absolute; top: -15px; right: -54px; min-width: 54px; padding: 8px 10px;
+      border: 2px solid var(--ink); border-radius: 14px 14px 14px 2px; background: #fffdf6;
+      font: 700 11px var(--mono); text-align: center; transform: rotate(7deg);
+    }
+    .party-ball {
+      width: 92px; height: 92px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 50%;
+      background: #ffcb74; box-shadow: 5px 6px 0 #c6a9d0; font: 700 42px var(--mono);
+    }
+    .party-ball.animate { animation: bounce .42s cubic-bezier(.2, .8, .4, 1.4); }
+    @keyframes bounce { 30% { transform: translateY(-24px) scale(1.12, .9) rotate(-12deg); } 65% { transform: translateY(5px) scale(.9, 1.12) rotate(7deg); } }
+    .confetti { position: absolute; inset: -28px; pointer-events: none; }
+    .confetti i { position: absolute; width: 9px; height: 9px; border-radius: 2px; background: #e85d28; opacity: 0; }
+    .confetti i:nth-child(1) { left: 8%; top: 15%; --x: -28px; --y: -24px; }
+    .confetti i:nth-child(2) { right: 8%; top: 16%; --x: 30px; --y: -28px; background: #42a796; }
+    .confetti i:nth-child(3) { left: 3%; bottom: 18%; --x: -30px; --y: 20px; background: #e5a436; }
+    .confetti i:nth-child(4) { right: 3%; bottom: 18%; --x: 30px; --y: 20px; background: #a76ab4; }
+    .confetti.animate i { animation: confetti .5s ease-out; }
+    @keyframes confetti { 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(90deg); } }
+    .controls { padding: 20px 20px 22px; }
+    .input-top { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 7px; color: #71695d; font: 700 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .username { display: block; width: 100%; padding: 12px 13px; border: 1px solid #c9c1b4; border-radius: 7px; background: #fff; color: var(--ink); font: 600 18px var(--mono); }
+    .username::placeholder { color: #b4aca0; }
+    .keyboard { display: grid; gap: 5px; margin-top: 16px; }
+    .key-row { display: flex; justify-content: center; gap: 4px; }
+    .key {
+      flex: 1 1 0; min-width: 0; height: 34px; padding: 0; border: 1px solid #c8bfb2; border-radius: 5px;
+      background: #f9f6ef; color: var(--ink); box-shadow: 0 2px 0 #d9d0c3; font: 600 clamp(10px, 1vw, 13px) var(--mono);
+    }
+    .key:hover, .key.pressed { background: #f4d0b8; transform: translateY(2px); box-shadow: none; }
+    .key.backspace { flex: 1.8 1 0; font-size: 14px; }
+    .hint { margin: 13px 0 0; color: #8c8478; font-size: 12px; line-height: 1.4; }
+    .status { min-height: 1.2em; margin: 6px 0 0; color: #a44c2d; font-size: 12px; }
+    footer { display: flex; justify-content: space-between; gap: 20px; margin-top: 28px; color: #8c8478; font: 11px var(--mono); }
+    @media (max-width: 1100px) {
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .card:last-child { grid-column: 1 / -1; }
+      .card:last-child .controls { max-width: 500px; margin: auto; }
+    }
+    @media (max-width: 650px) {
+      header { display: block; padding: 42px 0 32px; }
+      .intro { margin-top: 18px; }
+      .grid { grid-template-columns: 1fr; }
+      .card:last-child { grid-column: auto; }
+      .topbar span:last-child { display: none; }
+      footer { flex-direction: column; }
+      .key { font-size: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar"><span>UNCLAIMED / TANGENTBORDSLABBET</span><span>Tre små sätt att skriva sitt namn · 004—006</span></div>
+    <header>
+      <div>
+        <p class="eyebrow">Identitetsverkstaden / vol. 02</p>
+        <h1>Helt vanligt<br>namn<span>.</span> Nästan<span>.</span></h1>
+      </div>
+      <p class="intro">Skriv som vanligt, eller tryck på tangenterna här. Tre små idéer som gör varje bokstav lite roligare.</p>
+    </header>
+
+    <main class="grid">
+      <section class="card" data-effect="stamp" aria-labelledby="stamp-title">
+        <div class="card-head">
+          <div class="card-kicker"><span>Experiment 04</span><span>Stämpelfabriken</span></div>
+          <h2 id="stamp-title">Bokstav för bokstav.</h2>
+          <p class="description">Varje tangenttryck stämplar din senaste bokstav med ett litet dunk.</p>
+        </div>
+        <div class="scene stamp-scene" aria-hidden="true">
+          <span class="scene-label">Godkänt av namnkontoret</span>
+          <div class="machine-line"></div>
+          <div class="reaction"><div class="stamp effect-target">?</div></div>
+        </div>
+        <div class="controls">
+          <div class="input-top"><label for="stamp-name">Ditt användarnamn</label><span class="count">0 / 20</span></div>
+          <input class="username" id="stamp-name" type="text" maxlength="20" placeholder="Skriv ditt namn..." autocomplete="off" spellcheck="false">
+          <div class="keyboard" aria-label="Stämpelfabrikens tangentbord"></div>
+          <p class="hint">Skriv på ditt tangentbord eller klicka på tangenterna.</p>
+          <p class="status" role="status"></p>
+        </div>
+      </section>
+
+      <section class="card" data-effect="gull" aria-labelledby="gull-title">
+        <div class="card-head">
+          <div class="card-kicker"><span>Experiment 05</span><span>Måsens favorit</span></div>
+          <h2 id="gull-title">Måsen hjälper till.</h2>
+          <p class="description">Måsen pickar glatt på varje bokstav. Den lovar att inte stjäla ditt namn.</p>
+        </div>
+        <div class="scene gull-scene" aria-hidden="true">
+          <span class="scene-label">En mycket hjälpsam mås</span>
+          <div class="reaction">
+            <svg class="gull effect-target" viewBox="0 0 145 112">
+              <ellipse cx="70" cy="73" rx="50" ry="29" fill="#fffdf7" stroke="#292621" stroke-width="3"/>
+              <path d="M37 69 Q58 37 93 66 Q69 90 37 69Z" fill="#d2d2ca" stroke="#292621" stroke-width="3"/>
+              <circle cx="105" cy="47" r="23" fill="#fffdf7" stroke="#292621" stroke-width="3"/>
+              <path d="M124 47 L143 53 L125 58Z" fill="#ef9340" stroke="#292621" stroke-width="3" stroke-linejoin="round"/>
+              <circle cx="110" cy="43" r="3" fill="#292621"/>
+              <path d="M60 100 l-5 9 m19-9 l4 9" fill="none" stroke="#d77b32" stroke-width="4" stroke-linecap="round"/>
+            </svg>
+            <span class="bubble">hej!</span>
+          </div>
+        </div>
+        <div class="controls">
+          <div class="input-top"><label for="gull-name">Ditt användarnamn</label><span class="count">0 / 20</span></div>
+          <input class="username" id="gull-name" type="text" maxlength="20" placeholder="Skriv ditt namn..." autocomplete="off" spellcheck="false">
+          <div class="keyboard" aria-label="Måsens tangentbord"></div>
+          <p class="hint">Skriv på ditt tangentbord eller klicka på tangenterna.</p>
+          <p class="status" role="status"></p>
+        </div>
+      </section>
+
+      <section class="card" data-effect="party" aria-labelledby="party-title">
+        <div class="card-head">
+          <div class="card-kicker"><span>Experiment 06</span><span>Varje bokstav räknas</span></div>
+          <h2 id="party-title">Litet bokstavskalas.</h2>
+          <p class="description">En studs och lite konfetti för varje tangent. För namn är värda att fira.</p>
+        </div>
+        <div class="scene party-scene" aria-hidden="true">
+          <span class="scene-label">En fest för en bokstav</span>
+          <div class="reaction">
+            <div class="party-ball effect-target">✦</div>
+            <div class="confetti"><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+        <div class="controls">
+          <div class="input-top"><label for="party-name">Ditt användarnamn</label><span class="count">0 / 20</span></div>
+          <input class="username" id="party-name" type="text" maxlength="20" placeholder="Skriv ditt namn..." autocomplete="off" spellcheck="false">
+          <div class="keyboard" aria-label="Kalasets tangentbord"></div>
+          <p class="hint">Skriv på ditt tangentbord eller klicka på tangenterna.</p>
+          <p class="status" role="status"></p>
+        </div>
+      </section>
+    </main>
+    <footer><span>TRE TANGENTBORD, NOLL KRÅNGEL.</span><span>NAMNEN STANNAR HÄR I WEBBLÄSAREN.</span></footer>
+  </div>
+  <script>
+    const rows = ['1234567890', 'qwertyuiopå', 'asdfghjklöä', 'zxcvbnm_-'];
+
+    document.querySelectorAll('.card').forEach((card) => {
+      const input = card.querySelector('.username');
+      const keyboard = card.querySelector('.keyboard');
+      const count = card.querySelector('.count');
+      const status = card.querySelector('.status');
+      const effect = card.querySelector('.effect-target');
+      const bubble = card.querySelector('.bubble');
+      const confetti = card.querySelector('.confetti');
+
+      function animate(element) {
+        element.classList.remove('animate');
+        void element.offsetWidth;
+        element.classList.add('animate');
+      }
+
+      function react(character) {
+        const display = character && character.trim() ? character : '✦';
+        if (bubble) bubble.textContent = character ? `${display}!` : 'hej!';
+        else effect.textContent = display;
+        animate(effect);
+        if (confetti) animate(confetti);
+      }
+
+      input.addEventListener('input', (event) => {
+        count.textContent = `${input.value.length} / ${input.maxLength}`;
+        status.textContent = '';
+        const character = event.data ? Array.from(event.data).pop() : Array.from(input.value).pop();
+        react(character);
+      });
+
+      function pressKey(key) {
+        const start = input.selectionStart;
+        const end = input.selectionEnd;
+        if (key === 'Backspace') {
+          if (start !== end) input.setRangeText('', start, end, 'end');
+          else if (start > 0) {
+            const previous = Array.from(input.value.slice(0, start)).pop();
+            input.setRangeText('', start - previous.length, start, 'end');
+          } else return;
+        } else {
+          if (input.value.length - (end - start) + key.length > input.maxLength) {
+            status.textContent = 'Max 20 tecken.';
+            input.focus();
+            return;
+          }
+          input.setRangeText(key, start, end, 'end');
+        }
+        input.dispatchEvent(new InputEvent('input', { bubbles: true, data: key === 'Backspace' ? null : key }));
+        input.focus();
+      }
+
+      rows.forEach((characters, index) => {
+        const row = document.createElement('div');
+        row.className = 'key-row';
+        const keys = Array.from(characters);
+        if (index === rows.length - 1) keys.push('Backspace');
+        keys.forEach((key) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = key === 'Backspace' ? 'key backspace' : 'key';
+          button.textContent = key === 'Backspace' ? '⌫' : key;
+          button.setAttribute('aria-label', key === 'Backspace' ? 'Radera föregående tecken' : `Skriv ${key}`);
+          button.addEventListener('pointerdown', (event) => event.preventDefault());
+          button.addEventListener('click', () => pressKey(key));
+          button.dataset.key = key.toLowerCase();
+          row.append(button);
+        });
+        keyboard.append(row);
+      });
+
+      input.addEventListener('keydown', (event) => {
+        const key = Array.from(keyboard.querySelectorAll('.key')).find((button) => button.dataset.key === event.key.toLowerCase());
+        if (key) key.classList.add('pressed');
+      });
+      input.addEventListener('keyup', () => keyboard.querySelectorAll('.pressed').forEach((key) => key.classList.remove('pressed')));
+      input.addEventListener('blur', () => keyboard.querySelectorAll('.pressed').forEach((key) => key.classList.remove('pressed')));
+    });
+  </script>
+</body>
+</html>

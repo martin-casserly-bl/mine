@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NAMN LABB — tre sätt att få ett namn</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #252420;
+      --paper: #f5f2e9;
+      --orange: #e85d28;
+      --line: #ded8cb;
+      --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: system-ui, sans-serif;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #222; outline-offset: 4px; }
+    .wrap { max-width: 1540px; margin: auto; padding: 28px clamp(18px, 4vw, 64px) 68px; }
+    .topbar {
+      display: flex; justify-content: space-between; gap: 20px;
+      padding-bottom: 20px; border-bottom: 1px solid #c8c0b2;
+      font: 700 11px var(--mono); letter-spacing: .12em; text-transform: uppercase;
+    }
+    .topbar span:last-child { color: #777064; text-align: right; }
+    header { display: flex; justify-content: space-between; gap: 32px; align-items: end; padding: 56px 0 42px; }
+    .eyebrow { margin: 0 0 14px; color: #a44c2d; font: 700 11px var(--mono); letter-spacing: .13em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(42px, 6vw, 82px); line-height: .96; letter-spacing: -.065em; }
+    .intro { max-width: 340px; margin: 0 0 3px; color: #655f56; font-size: 15px; line-height: 1.6; }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .card { min-width: 0; display: flex; flex-direction: column; background: #fffcf5; border: 1px solid #d5cfc2; border-radius: 15px; overflow: hidden; }
+    .card-head { min-height: 130px; padding: 24px 24px 18px; }
+    .card-kicker { display: flex; justify-content: space-between; margin-bottom: 16px; color: #827a6e; font: 700 10px var(--mono); letter-spacing: .11em; text-transform: uppercase; }
+    h2 { margin: 0 0 6px; font-size: 23px; letter-spacing: -.045em; }
+    .description { margin: 0; color: #71695d; font-size: 13px; line-height: 1.45; }
+    .scene { position: relative; min-height: 294px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+    .fishing { background: #cde7e2; }
+    .rocket { background: #e9d8e9; }
+    .post { background: #f7ddab; }
+    .scene-label { position: absolute; top: 16px; left: 18px; color: #514d48; font: 700 10px var(--mono); letter-spacing: .09em; text-transform: uppercase; }
+    .scene-note { margin: 14px 0 0; font: 11px var(--mono); color: #575047; text-align: center; line-height: 1.4; }
+    .fishing::before, .fishing::after {
+      content: ""; position: absolute; inset: auto -10% 27px; height: 45px;
+      border-top: 2px solid #8fc4bc; border-radius: 50%; pointer-events: none;
+    }
+    .fishing::after { inset: auto -8% 12px; opacity: .6; }
+    .reel { display: flex; align-items: center; gap: 12px; margin: 8px 0 18px; z-index: 1; }
+    .reel-letter { width: 76px; height: 82px; display: grid; place-items: center; background: #fffaf0; border: 2px solid var(--ink); border-radius: 12px; box-shadow: 4px 5px 0 #88b9b1; font: 700 40px var(--mono); }
+    .arrow { width: 34px; height: 34px; border: 1px solid #698c86; border-radius: 50%; background: #e2f2ed; color: #365650; font-size: 17px; }
+    .primary { position: relative; z-index: 1; min-height: 43px; padding: 0 19px; border: 2px solid var(--ink); border-radius: 7px; background: var(--ink); color: #fffdf6; font-weight: 750; box-shadow: 3px 4px 0 rgba(37,36,32,.2); }
+    .primary:hover { transform: translateY(-2px); }
+    .primary:active { transform: translateY(1px); box-shadow: 1px 2px 0 rgba(37,36,32,.2); }
+    .rod { width: 82px; height: 40px; margin-top: 5px; border-top: 3px solid #455e57; border-right: 3px solid #455e57; border-radius: 0 18px 0 0; transform: rotate(12deg); }
+    .rocket-art { height: 115px; display: flex; align-items: center; justify-content: center; }
+    .rocket-body { position: relative; width: 66px; height: 96px; display: grid; place-items: center; background: #f97049; border: 2px solid var(--ink); border-radius: 50% 50% 34% 34%; box-shadow: 4px 5px 0 #c493bb; }
+    .rocket-body::before, .rocket-body::after { content: ""; position: absolute; bottom: -7px; width: 22px; height: 35px; background: #bd5a42; border: 2px solid var(--ink); z-index: -1; }
+    .rocket-body::before { left: -14px; border-radius: 100% 0 0 20%; transform: rotate(15deg); }
+    .rocket-body::after { right: -14px; border-radius: 0 100% 20% 0; transform: rotate(-15deg); }
+    .rocket-letter { width: 38px; height: 38px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 50%; background: #fef8e9; font: 700 20px var(--mono); }
+    .rocket-body.launch { animation: launch .38s ease-in; }
+    @keyframes launch { 50% { transform: translateY(-38px) rotate(8deg); } }
+    .aim { width: min(250px, 100%); margin: 13px 0 10px; accent-color: #b94a30; }
+    .tiles { width: min(270px, 100%); display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 14px; }
+    .tile { height: 58px; border: 2px solid var(--ink); border-radius: 5px; background: #fff9eb; color: var(--ink); box-shadow: 3px 3px 0 #d9b677; font: 700 24px var(--mono); }
+    .tile:hover { background: #fff; transform: rotate(-4deg); }
+    .stamp { margin: 8px 0 0; font: 700 12px var(--mono); letter-spacing: .12em; color: #a7683b; transform: rotate(-5deg); }
+    .name-area { padding: 20px 24px 24px; }
+    .name-label { display: flex; justify-content: space-between; color: #827a6e; font: 700 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+    .name { display: block; min-height: 47px; margin: 10px 0 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font: 700 22px var(--mono); overflow-wrap: anywhere; }
+    .name:empty::before { content: "DITT NAMN_"; color: #c5beb2; }
+    .actions { display: flex; gap: 8px; }
+    .text-button { padding: 7px 10px; border: 1px solid #d7d0c3; border-radius: 6px; background: transparent; color: #60594e; font-size: 12px; }
+    .text-button:hover { background: #f3eee4; }
+    .status { min-height: 1.3em; margin: 10px 0 0; color: #a44c2d; font-size: 12px; }
+    footer { display: flex; justify-content: space-between; gap: 20px; margin-top: 28px; color: #8c8478; font: 11px var(--mono); }
+    @media (max-width: 1050px) {
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .card:last-child { grid-column: 1 / -1; }
+    }
+    @media (max-width: 650px) {
+      header { display: block; padding: 42px 0 32px; }
+      .intro { margin-top: 18px; }
+      .grid { grid-template-columns: 1fr; }
+      .card:last-child { grid-column: auto; }
+      .topbar span:last-child { display: none; }
+      footer { flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar"><span>UNCLAIMED / NAMN LABB</span><span>Tre onödigt roliga experiment · 001—003</span></div>
+    <header>
+      <div>
+        <p class="eyebrow">Identitetsverkstaden / vol. 01</p>
+        <h1>Vad ska vi<br>kalla dig<span style="color: var(--orange)">?</span></h1>
+      </div>
+      <p class="intro">Ett tangentbord hade varit för enkelt. Välj en maskin och bygg ditt namn, en bokstav i taget.</p>
+    </header>
+
+    <main class="grid">
+      <section class="card" id="fishing-card" aria-labelledby="fishing-title">
+        <div class="card-head">
+          <div class="card-kicker"><span>Experiment 01</span><span>Timing / tur</span></div>
+          <h2 id="fishing-title">Bokstavsfisket</h2>
+          <p class="description">Fånga en bokstav i farten. Eller stanna hjulet och sikta i lugn och ro.</p>
+        </div>
+        <div class="scene fishing">
+          <span class="scene-label">Fångstplats 01</span>
+          <div class="rod" aria-hidden="true"></div>
+          <div class="reel">
+            <button class="arrow" id="fish-prev" type="button" aria-label="Föregående bokstav">←</button>
+            <span class="reel-letter" id="fish-letter" aria-label="Aktuell bokstav">A</span>
+            <button class="arrow" id="fish-next" type="button" aria-label="Nästa bokstav">→</button>
+          </div>
+          <button class="primary" id="fish-catch" type="button">Fånga bokstaven</button>
+          <button class="text-button" id="fish-toggle" type="button" style="margin-top: 12px">Pausa hjulet</button>
+          <p class="scene-note">Klicka på pilarna för att finsikta</p>
+        </div>
+        <div class="name-area">
+          <div class="name-label"><span>Din fångst</span><span class="count">0 / 20</span></div>
+          <output class="name" aria-label="Ditt namn i bokstavsfisket" aria-live="polite"></output>
+          <div class="actions"><button class="text-button undo" type="button">← Ångra</button><button class="text-button clear" type="button">Börja om</button></div>
+          <p class="status" role="status"></p>
+        </div>
+      </section>
+
+      <section class="card" id="rocket-card" aria-labelledby="rocket-title">
+        <div class="card-head">
+          <div class="card-kicker"><span>Experiment 02</span><span>Sikta / skjut</span></div>
+          <h2 id="rocket-title">Bokstavsraketen</h2>
+          <p class="description">Dra för att sikta in en bokstav. Skicka sedan upp den i ditt namn.</p>
+        </div>
+        <div class="scene rocket">
+          <span class="scene-label">Uppskjutningsramp 02</span>
+          <div class="rocket-art" aria-hidden="true"><div class="rocket-body" id="rocket-body"><span class="rocket-letter" id="rocket-letter">A</span></div></div>
+          <label for="rocket-aim" class="scene-note">Sikta: <strong id="rocket-choice">A</strong></label>
+          <input class="aim" id="rocket-aim" type="range" min="0" value="0" aria-label="Välj bokstav att skjuta upp">
+          <button class="primary" id="rocket-launch" type="button">Skjut iväg ↑</button>
+          <p class="scene-note">Dra eller använd piltangenterna</p>
+        </div>
+        <div class="name-area">
+          <div class="name-label"><span>Din omloppsbana</span><span class="count">0 / 20</span></div>
+          <output class="name" aria-label="Ditt namn i bokstavsraketen" aria-live="polite"></output>
+          <div class="actions"><button class="text-button undo" type="button">← Ångra</button><button class="text-button clear" type="button">Börja om</button></div>
+          <p class="status" role="status"></p>
+        </div>
+      </section>
+
+      <section class="card" id="post-card" aria-labelledby="post-title">
+        <div class="card-head">
+          <div class="card-kicker"><span>Experiment 03</span><span>Välj / byt</span></div>
+          <h2 id="post-title">Måsens bokstavspost</h2>
+          <p class="description">Måsen har sorterat posten. Välj ett brev eller be om en ny leverans.</p>
+        </div>
+        <div class="scene post">
+          <span class="scene-label">Sorteringscentral 03</span>
+          <div class="stamp" aria-hidden="true">✦ MÅSPOST ✦</div>
+          <div class="tiles" id="post-tiles" aria-label="Tillgängliga bokstäver"></div>
+          <button class="primary" id="post-next" type="button">Nästa leverans ↻</button>
+          <p class="scene-note">Sex nya brev åt gången</p>
+        </div>
+        <div class="name-area">
+          <div class="name-label"><span>Dina brev</span><span class="count">0 / 20</span></div>
+          <output class="name" aria-label="Ditt namn i måsens bokstavspost" aria-live="polite"></output>
+          <div class="actions"><button class="text-button undo" type="button">← Ångra</button><button class="text-button clear" type="button">Börja om</button></div>
+          <p class="status" role="status"></p>
+        </div>
+      </section>
+    </main>
+    <footer><span>EN LITEN SAMLING STORA OMVÄGAR.</span><span>NAMNEN STANNAR HÄR I WEBBLÄSAREN.</span></footer>
+  </div>
+  <script>
+    const characters = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖ0123456789_-');
+    const limit = 20;
+
+    function setupName(card) {
+      const output = card.querySelector('.name');
+      const count = card.querySelector('.count');
+      const status = card.querySelector('.status');
+      let name = '';
+      function render() {
+        output.textContent = name;
+        count.textContent = `${name.length} / ${limit}`;
+      }
+      card.querySelector('.undo').addEventListener('click', () => {
+        name = name.slice(0, -1);
+        status.textContent = '';
+        render();
+      });
+      card.querySelector('.clear').addEventListener('click', () => {
+        name = '';
+        status.textContent = '';
+        render();
+      });
+      return (character) => {
+        if (name.length >= limit) {
+          status.textContent = 'Max 20 tecken. Ångra en bokstav för att fortsätta.';
+          return;
+        }
+        name += character;
+        status.textContent = '';
+        render();
+      };
+    }
+
+    const addFish = setupName(document.querySelector('#fishing-card'));
+    const addRocket = setupName(document.querySelector('#rocket-card'));
+    const addPost = setupName(document.querySelector('#post-card'));
+
+    const fishLetter = document.querySelector('#fish-letter');
+    const fishToggle = document.querySelector('#fish-toggle');
+    let fishIndex = 0;
+    let fishing = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function showFish() { fishLetter.textContent = characters[fishIndex]; }
+    function pauseFish() {
+      fishing = false;
+      fishToggle.textContent = 'Starta hjulet';
+    }
+    if (!fishing) pauseFish();
+    setInterval(() => {
+      if (fishing) {
+        fishIndex = (fishIndex + 1) % characters.length;
+        showFish();
+      }
+    }, 350);
+    fishToggle.addEventListener('click', () => {
+      fishing = !fishing;
+      fishToggle.textContent = fishing ? 'Pausa hjulet' : 'Starta hjulet';
+    });
+    document.querySelector('#fish-prev').addEventListener('click', () => {
+      pauseFish();
+      fishIndex = (fishIndex + characters.length - 1) % characters.length;
+      showFish();
+    });
+    document.querySelector('#fish-next').addEventListener('click', () => {
+      pauseFish();
+      fishIndex = (fishIndex + 1) % characters.length;
+      showFish();
+    });
+    document.querySelector('#fish-catch').addEventListener('click', () => addFish(characters[fishIndex]));
+
+    const aim = document.querySelector('#rocket-aim');
+    const rocketBody = document.querySelector('#rocket-body');
+    const rocketLetter = document.querySelector('#rocket-letter');
+    const rocketChoice = document.querySelector('#rocket-choice');
+    aim.max = characters.length - 1;
+    aim.addEventListener('input', () => {
+      const character = characters[Number(aim.value)];
+      rocketLetter.textContent = character;
+      rocketChoice.textContent = character;
+      aim.setAttribute('aria-valuetext', character);
+    });
+    aim.setAttribute('aria-valuetext', characters[0]);
+    document.querySelector('#rocket-launch').addEventListener('click', () => {
+      addRocket(characters[Number(aim.value)]);
+      rocketBody.classList.remove('launch');
+      void rocketBody.offsetWidth;
+      rocketBody.classList.add('launch');
+    });
+
+    const tiles = document.querySelector('#post-tiles');
+    let postOffset = 0;
+    function renderPost() {
+      tiles.replaceChildren();
+      for (let i = 0; i < 6; i += 1) {
+        const character = characters[(postOffset + i) % characters.length];
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = 'tile';
+        tile.textContent = character;
+        tile.setAttribute('aria-label', `Lägg till ${character}`);
+        tile.addEventListener('click', () => addPost(character));
+        tiles.append(tile);
+      }
+    }
+    document.querySelector('#post-next').addEventListener('click', () => {
+      postOffset = (postOffset + 6) % characters.length;
+      renderPost();
+    });
+    renderPost();
+  </script>
+</body>
+</html>

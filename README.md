@@ -22,6 +22,9 @@ A standalone front-end prototype in [`prototype/index.html`](prototype/index.htm
 - **Reset:** a mechanical arm flicks the button back and the timer restarts from zero. Each reset picks one of four behaviours: quick flick, hesitant, fake-out, double tap.
 - **Sound:** synthesised with the Web Audio API (no audio files). A mute button is in the corner (key `M`).
 
+For three playful, standalone ways to assemble a username, open [`prototype/username-lab.html`](prototype/username-lab.html).
+For three keyboard-based alternatives, open [`prototype/keyboard-lab.html`](prototype/keyboard-lab.html).
+
 ### Tuning
 
 Timings, arm travel and volume are in the `CONFIG` object in the script. Query parameters help when testing:
