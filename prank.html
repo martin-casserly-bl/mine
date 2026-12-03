@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Den viktiga knappen</title>
+  <style>
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      background: #171721;
+      color: #fff;
+      font: 1.1rem system-ui, sans-serif;
+      text-align: center;
+    }
+
+    main { padding: 2rem; }
+
+    button {
+      padding: 1rem 2rem;
+      border: 0;
+      border-radius: 0.75rem;
+      background: #ff5b1f;
+      color: #fff;
+      font: inherit;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover { background: #e54a10; }
+    button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+    #message { min-height: 3em; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>En mycket viktig knapp</h1>
+    <p>Tryck om du vågar.</p>
+    <button id="prank" type="button">Tryck här</button>
+    <p id="message" aria-live="polite"></p>
+  </main>
+  <script>
+    const button = document.querySelector('#prank');
+    const message = document.querySelector('#message');
+    let clicks = 0;
+
+    button.addEventListener('click', () => {
+      clicks += 1;
+      if (clicks === 1) {
+        message.textContent = 'Oj då... du aktiverade absolut ingenting. 😄';
+        button.textContent = 'Tryck igen';
+      } else {
+        message.textContent = `Du har nu gjort absolut ingenting ${clicks} gånger. Bra jobbat!`;
+      }
+    });
+  </script>
+</body>
+</html>
