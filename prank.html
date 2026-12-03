@@ -32,6 +32,9 @@
     button:hover { background: #e54a10; }
     button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
     #message { min-height: 3em; }
+    iframe { display: block; width: min(100%, 560px); aspect-ratio: 16 / 9; margin: 0 auto; border: 0; }
+    [hidden] { display: none; }
+    a { color: #ffb99f; }
   </style>
 </head>
 <body>
@@ -40,20 +43,28 @@
     <p>Tryck om du vågar.</p>
     <button id="prank" type="button">Tryck här</button>
     <p id="message" aria-live="polite"></p>
+    <div id="player" hidden>
+      <iframe id="video" title="Wham! - Last Christmas (Official Video)"
+        allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+      <p>Fungerar inte spelaren? <a href="https://www.youtube.com/watch?v=E8gmARGvPlI">Öppna videon på YouTube</a>.</p>
+    </div>
   </main>
   <script>
     const button = document.querySelector('#prank');
     const message = document.querySelector('#message');
-    let clicks = 0;
+    const player = document.querySelector('#player');
+    const video = document.querySelector('#video');
 
     button.addEventListener('click', () => {
-      clicks += 1;
-      if (clicks === 1) {
-        message.textContent = 'Oj då... du aktiverade absolut ingenting. 😄';
-        button.textContent = 'Tryck igen';
-      } else {
-        message.textContent = `Du har nu gjort absolut ingenting ${clicks} gånger. Bra jobbat!`;
+      if (location.protocol === 'file:') {
+        location.href = 'https://www.youtube.com/watch?v=E8gmARGvPlI';
+        return;
       }
+
+      message.textContent = 'Du har blivit Whammed! 🎄';
+      button.textContent = 'Spela igen';
+      player.hidden = false;
+      video.src = 'https://www.youtube.com/embed/E8gmARGvPlI?autoplay=1';
     });
   </script>
 </body>
