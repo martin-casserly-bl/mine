@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Den viktiga knappen</title>
+  <style>
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      background: #171721;
+      color: #fff;
+      font: 1.1rem system-ui, sans-serif;
+      text-align: center;
+    }
+
+    main { padding: 2rem; }
+
+    button {
+      padding: 1rem 2rem;
+      border: 0;
+      border-radius: 0.75rem;
+      background: #ff5b1f;
+      color: #fff;
+      font: inherit;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover { background: #e54a10; }
+    button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+    #message { min-height: 3em; }
+    iframe { display: block; width: min(100%, 560px); aspect-ratio: 16 / 9; margin: 0 auto; border: 0; }
+    [hidden] { display: none; }
+    a { color: #ffb99f; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>En mycket viktig knapp</h1>
+    <p>Tryck om du vågar.</p>
+    <button id="prank" type="button">Tryck här</button>
+    <p id="message" aria-live="polite"></p>
+    <div id="player" hidden>
+      <iframe id="video" title="Wham! - Last Christmas (Official Video)"
+        allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+      <p>Fungerar inte spelaren? <a href="https://www.youtube.com/watch?v=E8gmARGvPlI">Öppna videon på YouTube</a>.</p>
+    </div>
+  </main>
+  <script>
+    const button = document.querySelector('#prank');
+    const message = document.querySelector('#message');
+    const player = document.querySelector('#player');
+    const video = document.querySelector('#video');
+
+    button.addEventListener('click', () => {
+      if (location.protocol === 'file:') {
+        location.href = 'https://www.youtube.com/watch?v=E8gmARGvPlI';
+        return;
+      }
+
+      message.textContent = 'Du har blivit Whammed! 🎄';
+      button.textContent = 'Spela igen';
+      player.hidden = false;
+      video.src = 'https://www.youtube.com/embed/E8gmARGvPlI?autoplay=1';
+    });
+  </script>
+</body>
+</html>
