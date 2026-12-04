@@ -1,4 +1,4 @@
-import type { Snapshot, User } from '../../shared/types';
+import { AVATAR_IDS, AVATARS, type Snapshot, type User } from '../../shared/types';
 import { request, RequestError } from './api';
 import { createAudio } from './audio';
 import { element, formatTime } from './format';
@@ -10,7 +10,9 @@ let snapshot: Snapshot | null = null;
 let receivedAt = performance.now();
 let online = false;
 let pending = false;
+let joining = false;
 const audio = createAudio();
+const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 const report = (error: unknown) => message(error instanceof Error ? error.message : 'An unexpected error occurred.', true);
 const connection = () => renderConnection(online, user, pending, snapshot?.claim !== null && snapshot?.claim !== undefined);
 const gull = createSeagull(async claimId => {
@@ -65,18 +67,49 @@ ui.joinDialog.addEventListener('cancel', event => event.preventDefault());
 ui.form.addEventListener('submit', event => {
   event.preventDefault();
   const submit = ui.form.querySelector('button');
-  const joinError = element('joinError', HTMLParagraphElement);
-  joinError.textContent = '';
+  if (joining) return;
+  joining = true;
+  ui.joinError.textContent = '';
   if (submit) submit.disabled = true;
-  void request<{ user: User }>('/users', { username: ui.username.value }).then(result => {
+  ui.form.hidden = true;
+  ui.avatarReveal.hidden = false;
+  ui.avatarRevealText.textContent = 'Choosing your sea creature...';
+  let avatarStep = 0;
+  const showNextAvatar = () => {
+    const avatar = AVATAR_IDS[avatarStep % AVATAR_IDS.length];
+    ui.avatarRevealEmoji.textContent = AVATARS[avatar].emoji;
+    avatarStep++;
+  };
+  showNextAvatar();
+  ui.avatarRevealEmoji.classList.add('is-shuffling');
+  const animationStarted = performance.now();
+  const animationTimer = setInterval(showNextAvatar, 70);
+  void request<{ user: User }>('/users', { username: ui.username.value }).then(async result => {
+    await wait(Math.max(0, 840 - (performance.now() - animationStarted)));
+    clearInterval(animationTimer);
+    ui.avatarRevealEmoji.classList.remove('is-shuffling');
+    ui.avatarRevealEmoji.classList.add('is-revealed');
+    const avatar = AVATARS[result.user.avatar];
+    ui.avatarRevealEmoji.textContent = avatar.emoji;
+    ui.avatarRevealText.textContent = `Welcome, ${result.user.username} the ${avatar.name}!`;
+    await wait(700);
+    ui.avatarReveal.hidden = true;
+    ui.avatarRevealEmoji.classList.remove('is-revealed');
+    ui.avatarRevealText.textContent = '';
+    ui.form.hidden = false;
     user = result.user;
     renderIdentity(user);
     connection();
     if (snapshot) gull.update(snapshot.claim, user.id, snapshot.serverTime);
     message('Click the button to claim it.');
-  }).catch(error => {
-    joinError.textContent = error instanceof Error ? error.message : 'An unexpected error occurred.';
-  }).finally(() => { if (submit) submit.disabled = false; });
+  }).catch((error: unknown) => {
+    clearInterval(animationTimer);
+    ui.avatarRevealEmoji.classList.remove('is-shuffling', 'is-revealed');
+    ui.avatarReveal.hidden = true;
+    ui.avatarRevealText.textContent = '';
+    ui.form.hidden = false;
+    ui.joinError.textContent = error instanceof Error ? error.message : 'An unexpected error occurred.';
+  }).finally(() => { joining = false; if (submit) submit.disabled = false; });
 });
 
 ui.button.addEventListener('click', () => {

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -7,7 +8,7 @@ import { once } from 'node:events';
 import supertest from 'supertest';
 import { createApp } from '../src/app.js';
 import { ApiError, Store } from '../src/store.js';
-import type { Snapshot } from '../../shared/types.js';
+import { AVATAR_IDS, type Snapshot } from '../../shared/types.js';
 
 test('only the seagull can end an active claim', () => {
   let now = 1000;
@@ -16,6 +17,8 @@ test('only the seagull can end an active claim', () => {
     const alice = store.createUser('Alice');
     const bob = store.createUser('Bob');
     const first = store.claim(alice.user);
+    assert.ok(AVATAR_IDS.includes(alice.user.avatar));
+    assert.equal(first.claim?.avatar, alice.user.avatar);
     now += 1234;
     assert.equal(store.snapshot().claim?.startedAt, 1000);
     assert.equal(store.userForToken(alice.token)?.numberOfClicks, 0);
@@ -65,7 +68,7 @@ test('leaderboard is computed as a deterministic top ten ordered by total time, 
     assert.equal(board.length, 10);
     assert.equal(board[0].username, 'User11');
     assert.equal(board[9].username, 'User02');
-    assert.deepEqual(Object.keys(board[0]).sort(), ['numberOfClicks', 'totalTimeClaimed', 'username']);
+    assert.deepEqual(Object.keys(board[0]).sort(), ['avatar', 'numberOfClicks', 'totalTimeClaimed', 'username']);
     const { user } = store.createUser('Tied');
     for (let i = 0; i < 2; i++) {
       const claim = store.claim(user);
@@ -88,11 +91,35 @@ test('users, sessions, statistics and an active claim survive reopening SQLite',
     now += 2500;
     store = new Store(filename, () => now);
     assert.equal(store.snapshot().claim?.id, claim.claim?.id);
+    assert.equal(store.userForToken(token)?.avatar, user.avatar);
     store.cancel(user, claim.claim?.id);
     assert.equal(store.userForToken(token)?.totalTimeClaimed, 2500);
     assert.equal(store.userForToken('invalid'), null);
     now += 31 * 86400_000;
     assert.equal(store.userForToken(token), null);
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true });
+  }
+});
+
+test('existing users receive a stable default avatar when the database is upgraded', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'mine-test-'));
+  const filename = path.join(directory, 'mine.sqlite');
+  const legacyDb = new DatabaseSync(filename);
+  legacyDb.exec(`
+    CREATE TABLE users (
+      id TEXT PRIMARY KEY,
+      username TEXT NOT NULL COLLATE NOCASE UNIQUE,
+      number_of_clicks INTEGER NOT NULL DEFAULT 0,
+      total_time_claimed INTEGER NOT NULL DEFAULT 0
+    );
+    INSERT INTO users (id, username) VALUES ('legacy', 'Legacy');
+  `);
+  legacyDb.close();
+  const store = new Store(filename);
+  try {
+    assert.equal(store.snapshot().leaderboard.find(entry => entry.username === 'Legacy')?.avatar, 'crab');
   } finally {
     store.close();
     rmSync(directory, { recursive: true });
@@ -113,10 +140,12 @@ test('API validates identities, rejects impersonation and allows only one active
     const alice = supertest.agent(app);
     const bob = supertest.agent(app);
     const aliceCreated = await alice.post('/api/users').send({ username: 'Alice' }).expect(201);
+    assert.ok(AVATAR_IDS.includes(aliceCreated.body.user.avatar));
     assert.match(String(aliceCreated.headers['set-cookie']), /HttpOnly/);
     await anonymous.post('/api/users').send({ username: 'alice' }).expect(409);
     await alice.post('/api/users').send({ username: 'Second' }).expect(409);
-    await bob.post('/api/users').send({ username: 'Bob' }).expect(201);
+    const bobCreated = await bob.post('/api/users').send({ username: 'Bob' }).expect(201);
+    assert.ok(AVATAR_IDS.includes(bobCreated.body.user.avatar));
     const responses = await Promise.all([
       alice.post('/api/claims').send({}),
       bob.post('/api/claims').send({}),
@@ -124,6 +153,8 @@ test('API validates identities, rejects impersonation and allows only one active
     assert.deepEqual(responses.map(response => response.status).sort(), [200, 409]);
     const latest: Snapshot = (await anonymous.get('/api/state').expect(200)).body;
     assert.equal(latest.revision, 1);
+    assert.equal(latest.claim?.avatar, latest.claim?.username === 'Alice'
+      ? aliceCreated.body.user.avatar : bobCreated.body.user.avatar);
     assert.equal(latest.leaderboard.reduce((sum, entry) => sum + entry.numberOfClicks, 0), 0);
     const owner = latest.claim?.username === 'Alice' ? alice : bob;
     const nonOwner = owner === alice ? bob : alice;

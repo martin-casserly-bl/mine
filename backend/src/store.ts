@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
-import type { Claim, LeaderboardEntry, Snapshot, User } from '../../shared/types.js';
+import { AVATAR_IDS, isAvatar, type Avatar, type Claim, type LeaderboardEntry, type Snapshot, type User } from '../../shared/types.js';
 
 interface GameRow {
   revision: number;
@@ -18,7 +18,7 @@ export class ApiError extends Error {
 }
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
-const userColumns = 'id, username, number_of_clicks AS numberOfClicks, total_time_claimed AS totalTimeClaimed';
+const userColumns = 'id, username, avatar, number_of_clicks AS numberOfClicks, total_time_claimed AS totalTimeClaimed';
 
 function text(value: SQLOutputValue | undefined): string {
   if (typeof value !== 'string') throw new Error('Expected a text database column.');
@@ -27,6 +27,11 @@ function text(value: SQLOutputValue | undefined): string {
 
 function integer(value: SQLOutputValue | undefined): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value)) throw new Error('Expected a safe integer database column.');
+  return value;
+}
+
+function avatarValue(value: SQLOutputValue | undefined): Avatar {
+  if (!isAvatar(value)) throw new Error('Expected a valid avatar database column.');
   return value;
 }
 
@@ -42,6 +47,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY,
         username TEXT NOT NULL COLLATE NOCASE UNIQUE,
+        avatar TEXT NOT NULL DEFAULT 'crab',
         number_of_clicks INTEGER NOT NULL DEFAULT 0,
         total_time_claimed INTEGER NOT NULL DEFAULT 0
       );
@@ -61,6 +67,10 @@ export class Store {
       );
       INSERT OR IGNORE INTO game (id) VALUES (1);
     `);
+    const userColumns = this.db.prepare('PRAGMA table_info(users)').all();
+    if (!userColumns.some(column => column.name === 'avatar')) {
+      this.db.exec("ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT 'crab'");
+    }
   }
 
   private transaction<T>(work: () => T): T {
@@ -84,8 +94,9 @@ export class Store {
       if (this.db.prepare('SELECT id FROM users WHERE username = ?').get(username)) {
         throw new ApiError(409, 'That username is already taken.');
       }
-      const user: User = { id: randomUUID(), username, numberOfClicks: 0, totalTimeClaimed: 0 };
-      this.db.prepare('INSERT INTO users (id, username) VALUES (?, ?)').run(user.id, username);
+      const avatar = AVATAR_IDS[Math.floor(Math.random() * AVATAR_IDS.length)];
+      const user: User = { id: randomUUID(), username, avatar, numberOfClicks: 0, totalTimeClaimed: 0 };
+      this.db.prepare('INSERT INTO users (id, username, avatar) VALUES (?, ?, ?)').run(user.id, username, avatar);
       const token = randomBytes(32).toString('hex');
       this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(this.now());
       this.db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').run(hash(token), user.id, this.now() + 30 * 86400_000);
@@ -101,6 +112,7 @@ export class Store {
     `).get(hash(token), this.now());
     return row ? {
       id: text(row.id), username: text(row.username),
+      avatar: avatarValue(row.avatar),
       numberOfClicks: integer(row.numberOfClicks), totalTimeClaimed: integer(row.totalTimeClaimed),
     } : null;
   }
@@ -162,15 +174,15 @@ export class Store {
     const game = this.game();
     let claim: Claim | null = null;
     if (game.user_id !== null && game.claim_id !== null && game.started_at !== null) {
-      const owner = this.db.prepare('SELECT username FROM users WHERE id = ?').get(game.user_id);
+      const owner = this.db.prepare('SELECT username, avatar FROM users WHERE id = ?').get(game.user_id);
       if (!owner || typeof owner.username !== 'string') throw new Error('Claim owner is missing.');
-      claim = { id: game.claim_id, userId: game.user_id, username: owner.username, startedAt: game.started_at };
+      claim = { id: game.claim_id, userId: game.user_id, username: owner.username, avatar: avatarValue(owner.avatar), startedAt: game.started_at };
     }
     const leaderboard = this.db.prepare(`
-      SELECT username, number_of_clicks AS numberOfClicks, total_time_claimed AS totalTimeClaimed
+      SELECT username, avatar, number_of_clicks AS numberOfClicks, total_time_claimed AS totalTimeClaimed
       FROM users ORDER BY total_time_claimed DESC, number_of_clicks DESC, username COLLATE NOCASE, id LIMIT 10
     `).all().map(row => ({
-      username: text(row.username), numberOfClicks: integer(row.numberOfClicks),
+      username: text(row.username), avatar: avatarValue(row.avatar), numberOfClicks: integer(row.numberOfClicks),
       totalTimeClaimed: integer(row.totalTimeClaimed),
     })) satisfies LeaderboardEntry[];
     return {

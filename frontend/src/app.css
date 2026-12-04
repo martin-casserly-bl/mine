@@ -1,6 +1,7 @@
 .window { width: min(100%, 520px); }
 .identity { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .identity label { width: 100%; }
+.claim-avatar { font-size: 1.55em; line-height: 1; margin-bottom: .2em; }
 input { min-width: 0; flex: 1; font: inherit; padding: 5px; }
 .identity button { font: inherit; padding: 5px 12px; }
 .join-dialog {
@@ -15,6 +16,12 @@ input { min-width: 0; flex: 1; font: inherit; padding: 5px; }
 .join-dialog::backdrop { background: rgba(0, 0, 0, .6); }
 .join-content { display: grid; gap: 12px; padding: 18px; }
 .join-content h2 { margin: 0; font-size: 16px; }
+.avatar-reveal { min-height: 132px; display: grid; align-content: center; justify-items: center; gap: 12px; text-align: center; }
+.avatar-reveal__emoji { display: block; font-size: 64px; line-height: 1; }
+.avatar-reveal__emoji.is-shuffling { animation: avatar-shuffle .14s ease-in-out infinite alternate; }
+.avatar-reveal__emoji.is-revealed { animation: avatar-reveal .38s ease-out both; }
+@keyframes avatar-shuffle { to { transform: rotate(9deg) scale(.9); } }
+@keyframes avatar-reveal { 0% { transform: scale(.55) rotate(-18deg); } 75% { transform: scale(1.16) rotate(5deg); } 100% { transform: scale(1); } }
 #joinError { color: #a00000; }
 #joinError:empty { display: none; }
 p { margin: 0; overflow-wrap: anywhere; }
@@ -191,6 +198,7 @@ body[data-theme="8bit"] .stat .val { min-width: 0; padding: 0; background: trans
 body[data-theme="8bit"] #message[data-error="true"] { color: var(--orange); }
 body[data-theme="8bit"] .identity { gap: 8px; }
 body[data-theme="8bit"] .identity label { width: 100%; }
+body[data-theme="8bit"] .claim-avatar { font-size: 16px; }
 body[data-theme="8bit"] .identity input {
   min-height: 36px;
   padding: 6px;
@@ -219,6 +227,8 @@ body[data-theme="8bit"] .join-dialog {
 }
 body[data-theme="8bit"] .join-content { gap: 16px; padding: 0; }
 body[data-theme="8bit"] .join-content h2 { color: var(--green); font: 10px/1.7 var(--pix); }
+body[data-theme="8bit"] .avatar-reveal__emoji { font-size: 56px; }
+body[data-theme="8bit"] .avatar-reveal p { font: 8px/1.7 var(--pix); }
 body[data-theme="8bit"] #joinError { color: var(--orange); }
 body[data-theme="8bit"] .statusbar { grid-template-columns: 1fr auto; gap: 6px; padding-top: 6px; }
 body[data-theme="8bit"] .pane { gap: 6px; padding: 4px; min-height: 24px; box-shadow: 0 0 0 2px var(--dim); }

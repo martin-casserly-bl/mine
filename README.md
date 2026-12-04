@@ -18,7 +18,8 @@ npm run dev
 Open the Vite URL printed in the terminal (normally `http://localhost:5200`).
 Vite proxies `/api` to the backend on port 3000. Use a second browser or private
 window to play as another user; tabs in the same browser share their identity.
-New users choose a username in a dialog before joining the game. Existing sessions
+New users choose a username in a dialog before joining the game and receive a
+random shellfish avatar that is retained with their account. Existing sessions
 enter directly. Usernames are unique (ASCII case-insensitive),
 1-24 characters, and allow letters, numbers, spaces, underscores and hyphens.
 
@@ -61,7 +62,7 @@ backend/
     app.ts               API, sessions and live event streams
     store.ts             SQLite and atomic game transitions
   test/game.test.ts      Game, persistence, API and live-stream tests
-shared/types.ts          User, leaderboard and snapshot contracts
+shared/types.ts          User, avatar, leaderboard and snapshot contracts
 prototype/               Original standalone experiments
 data/                    Runtime SQLite files (ignored by Git)
 ```
@@ -105,10 +106,10 @@ use TypeScript-style camelCase: `numberOfClicks` and `totalTimeClaimed`.
 
 | Method | Path | Result |
 | --- | --- | --- |
-| POST | `/api/users` | `{ "username": "Alice" }` creates a user, sets an HttpOnly SameSite session cookie, returns `{ user }` |
+| POST | `/api/users` | `{ "username": "Alice" }` creates a user with a random persistent avatar, sets an HttpOnly SameSite session cookie, returns `{ user }` |
 | GET | `/api/me` | `{ user }`, or `{ "user": null }` |
-| GET | `/api/state` | Current snapshot: revision, serverTime, claim, last/longest durations, leaderboard |
-| GET | `/api/leaderboard` | Up to ten `{ username, numberOfClicks, totalTimeClaimed }` objects |
+| GET | `/api/state` | Current snapshot: revision, serverTime, claim (including owner avatar), last/longest durations, leaderboard |
+| GET | `/api/leaderboard` | Up to ten `{ username, avatar, numberOfClicks, totalTimeClaimed }` objects |
 | POST | `/api/claims` | Authenticated claim when unclaimed; returns `409` if already claimed |
 | POST | `/api/claims/cancel` | Authenticated `{ "claimId": "..." }` seagull cancellation; returns a snapshot |
 | GET | `/api/events` | Server-Sent Events: full snapshot on connection and each mutation, with heartbeat comments |

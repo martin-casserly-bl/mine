@@ -1,4 +1,4 @@
-import type { Snapshot, User } from '../../shared/types';
+import { AVATARS, type Snapshot, type User } from '../../shared/types';
 import { element, formatTime } from './format';
 
 export const ui = {
@@ -6,6 +6,10 @@ export const ui = {
   joinDialog: element('joinDialog', HTMLDialogElement),
   form: element('userForm', HTMLFormElement),
   username: element('username', HTMLInputElement),
+  joinError: element('joinError', HTMLParagraphElement),
+  avatarReveal: element('avatarReveal', HTMLDivElement),
+  avatarRevealEmoji: element('avatarRevealEmoji', HTMLSpanElement),
+  avatarRevealText: element('avatarRevealText', HTMLParagraphElement),
   time: element('time', HTMLDivElement),
 };
 
@@ -20,7 +24,7 @@ export function renderIdentity(user: User | null): void {
   else if (!user && !ui.joinDialog.open) ui.joinDialog.showModal();
   const identity = element('identity', HTMLParagraphElement);
   identity.hidden = user === null;
-  identity.textContent = user ? `Playing as ${user.username}` : '';
+  identity.textContent = user ? `${AVATARS[user.avatar].emoji} Playing as ${user.username}` : '';
 }
 
 export function renderConnection(online: boolean, user: User | null, pending: boolean, claimed: boolean): void {
@@ -34,6 +38,9 @@ export function renderSnapshot(snapshot: Snapshot): void {
   ui.button.classList.toggle('is-down', claimed);
   ui.button.setAttribute('aria-pressed', String(claimed));
   ui.time.classList.toggle('is-frozen', !claimed);
+  const claimAvatar = element('claimAvatar', HTMLSpanElement);
+  claimAvatar.hidden = !snapshot.claim;
+  claimAvatar.textContent = snapshot.claim ? AVATARS[snapshot.claim.avatar].emoji : '';
   element('label', HTMLSpanElement).textContent = snapshot.claim
     ? `${snapshot.claim.username} has it — gull's turf!`
     : 'UNCLAIMED';
@@ -43,7 +50,7 @@ export function renderSnapshot(snapshot: Snapshot): void {
   element('longestVal', HTMLDivElement).textContent = snapshot.longestTimeClaimed === null ? '--:--:--.--' : formatTime(snapshot.longestTimeClaimed);
   const rows = snapshot.leaderboard.map(entry => {
     const row = document.createElement('tr');
-    for (const text of [entry.username, String(entry.numberOfClicks), formatTime(entry.totalTimeClaimed)]) {
+    for (const text of [`${AVATARS[entry.avatar].emoji} ${entry.username}`, String(entry.numberOfClicks), formatTime(entry.totalTimeClaimed)]) {
       const cell = document.createElement('td');
       cell.textContent = text;
       row.append(cell);

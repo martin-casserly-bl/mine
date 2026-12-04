@@ -26,13 +26,17 @@
   <div class="titlebar"><span class="icon">U</span><span class="title">Unclaimed.exe</span></div>
   <div class="join-content">
     <h2 id="joinTitle">Choose a username</h2>
-    <p id="joinHint">Pick a name to join the game.</p>
+    <p id="joinHint">Pick a name and receive a randomly chosen sea-creature avatar.</p>
     <form id="userForm" class="identity">
       <label for="username">Username</label>
       <input id="username" name="username" maxlength="24" autocomplete="nickname" aria-describedby="joinError" required autofocus>
       <button type="submit">Join</button>
     </form>
     <p id="joinError" role="alert"></p>
+    <div id="avatarReveal" class="avatar-reveal" role="status" aria-live="polite" hidden>
+      <span id="avatarRevealEmoji" class="avatar-reveal__emoji" aria-hidden="true"></span>
+      <p id="avatarRevealText"></p>
+    </div>
   </div>
 </dialog>
 
@@ -53,7 +57,7 @@
       </div>
       <p id="owner">No current claimer</p>
       <div class="seat">
-        <button class="btn" id="btn" type="button" aria-pressed="false" disabled><span id="label">UNCLAIMED</span></button>
+        <button class="btn" id="btn" type="button" aria-pressed="false" disabled><span id="claimAvatar" class="claim-avatar" aria-hidden="true" hidden></span><span id="label">UNCLAIMED</span></button>
       </div>
 
       <fieldset class="stats">
