@@ -285,6 +285,23 @@ test('only the claim owner can shoot the seagull, and a shot is accepted once', 
   } finally { closeStreams(); store.close(); }
 });
 
+test('API responses prevent caching and proxy transformations on success and errors', async () => {
+  const store = new Store(':memory:');
+  const { app, closeStreams } = createApp(store);
+  try {
+    const api = supertest(app);
+    for (const endpoint of ['/api/me', '/api/state', '/api/leaderboard']) {
+      await api.get(endpoint).expect(200).expect('Cache-Control', 'no-store, no-transform');
+    }
+    await api.post('/api/users').send({ username: 'Alice' })
+      .expect(201).expect('Cache-Control', 'no-store, no-transform');
+    await api.post('/api/claims').send({})
+      .expect(401).expect('Cache-Control', 'no-store, no-transform');
+    await api.get('/api/not-found')
+      .expect(404).expect('Cache-Control', 'no-store, no-transform');
+  } finally { closeStreams(); store.close(); }
+});
+
 test('secure sessions work behind a trusted local HTTPS proxy', async () => {
   const store = new Store(':memory:');
   const { app, closeStreams } = createApp(store, true);
@@ -312,6 +329,8 @@ test('two event streams receive matching live state and reconnect with the curre
       controllers.push(controller);
       const response = await fetch(`${url}/api/events`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]) });
       assert.equal(response.headers.get('content-type'), 'text/event-stream');
+      assert.equal(response.headers.get('cache-control'), 'no-store, no-transform');
+      assert.equal(response.headers.get('x-accel-buffering'), 'no');
       assert.ok(response.body);
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = '';

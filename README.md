@@ -43,6 +43,30 @@ Do not set it for plain HTTP local testing.
 For TLS termination, use a reverse proxy on loopback that preserves `Host` and sets
 `X-Forwarded-Proto`; only loopback proxies are trusted by default.
 
+All `/api` responses send `Cache-Control: no-store, no-transform` to prevent caching
+and intermediary transformations such as compression. The `/api/events` stream also
+sends `X-Accel-Buffering: no`. Configure the hosting proxy (including Apache/Passenger)
+to disable response buffering and compression for this stream; the headers alone
+may not override the host's configuration. To check streaming, run
+`curl -N https://YOUR_DOMAIN/api/events`: a `data:` snapshot should arrive immediately,
+followed by heartbeat comments every 15 seconds. The button stays disabled until the
+browser receives a live snapshot.
+
+For Apache/Passenger, back up the domain's existing `.htaccess` and add the following
+outside any hosting-panel-managed block, keeping the existing Passenger paths:
+
+```apache
+SetEnvIf Request_URI "^/api/events$" no-gzip=1 no-brotli=1
+PassengerBufferResponse off
+```
+
+The first directive disables Apache gzip/Brotli compression for the event stream;
+the second disables Passenger's extra Apache response buffering for this app.
+If the host rejects either directive with HTTP 500, remove the added lines and ask
+the provider to apply the equivalent configuration. Any additional upstream proxy
+must also allow streaming. Do not put `PassengerMaxPoolSize` in `.htaccess`; it is a
+server-level setting. Ask the provider to restrict this application to one process.
+
 Configuration uses process environment variables: `PORT` (default `3000`) and
 `DATABASE_PATH` (default `data/mine.sqlite`). `.env.example` lists these variables;
 environment files are not loaded automatically. The development Vite proxy expects
