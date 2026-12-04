@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
-import { AVATAR_IDS, isAvatar, type Avatar, type Claim, type LeaderboardEntry, type Snapshot, type User } from '../../shared/types.js';
+import { AVATAR_IDS, isAvatar, SEAGULL_FLIGHT_MS, SEAGULL_SHOT_MS, type Avatar, type Claim, type LeaderboardEntry, type Seagull, type SeagullBehavior, type Snapshot, type User } from '../../shared/types.js';
 
 interface GameRow {
   revision: number;
@@ -38,7 +38,7 @@ function avatarValue(value: SQLOutputValue | undefined): Avatar {
 export class Store {
   private db: DatabaseSync;
 
-  constructor(filename: string, private now = Date.now) {
+  constructor(filename: string, private now = Date.now, private random = Math.random) {
     this.db = new DatabaseSync(filename);
     this.db.exec(`
       PRAGMA journal_mode = WAL;
@@ -66,11 +66,26 @@ export class Store {
         longest_time INTEGER
       );
       INSERT OR IGNORE INTO game (id) VALUES (1);
+      CREATE TABLE IF NOT EXISTS seagull (
+        id TEXT PRIMARY KEY,
+        claim_id TEXT NOT NULL,
+        behavior TEXT NOT NULL,
+        starts_at INTEGER NOT NULL,
+        pecks_at INTEGER NOT NULL,
+        shot_at INTEGER
+      );
     `);
     const userColumns = this.db.prepare('PRAGMA table_info(users)').all();
     if (!userColumns.some(column => column.name === 'avatar')) {
       this.db.exec("ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT 'crab'");
     }
+    this.transaction(() => {
+      const game = this.game();
+      if (game.claim_id && !this.seagull()) {
+        this.scheduleSeagull(game.claim_id, this.now());
+        this.db.prepare('UPDATE game SET revision = revision + 1 WHERE id = 1').run();
+      }
+    });
   }
 
   private transaction<T>(work: () => T): T {
@@ -142,30 +157,79 @@ export class Store {
     `).run(elapsed, elapsed);
   }
 
+  private seagull(): Seagull | null {
+    const row = this.db.prepare('SELECT * FROM seagull').get();
+    if (!row) return null;
+    const behavior = text(row.behavior);
+    if (behavior !== 'dive' && behavior !== 'hover' && behavior !== 'snatch') throw new Error('Invalid seagull behavior.');
+    return {
+      id: text(row.id), claimId: text(row.claim_id), behavior,
+      startsAt: integer(row.starts_at), pecksAt: integer(row.pecks_at),
+      shotAt: row.shot_at === null ? null : integer(row.shot_at),
+    };
+  }
+
+  private scheduleSeagull(claimId: string, after: number): void {
+    const behaviors: SeagullBehavior[] = ['dive', 'hover', 'snatch'];
+    const behavior = behaviors[Math.floor(this.random() * behaviors.length)];
+    const startsAt = after + 2500 + Math.floor(this.random() * 7500);
+    this.db.prepare('DELETE FROM seagull').run();
+    this.db.prepare('INSERT INTO seagull VALUES (?, ?, ?, ?, ?, NULL)')
+      .run(randomUUID(), claimId, behavior, startsAt, startsAt + SEAGULL_FLIGHT_MS[behavior]);
+  }
+
   claim(user: User): Snapshot {
     return this.transaction(() => {
       const now = this.now();
       if (this.game().claim_id !== null) {
         throw new ApiError(409, 'The button is already claimed.');
       }
+      const claimId = randomUUID();
       this.db.prepare(`
         UPDATE game SET revision = revision + 1, claim_id = ?, user_id = ?, started_at = ? WHERE id = 1
-      `).run(randomUUID(), user.id, now);
+      `).run(claimId, user.id, now);
+      this.scheduleSeagull(claimId, now);
       return this.readSnapshot(now);
     });
   }
 
-  cancel(user: User, claimId: unknown): Snapshot {
-    if (typeof claimId !== 'string') throw new ApiError(400, 'A claimId is required.');
+  shoot(user: User, seagullId: unknown): Snapshot {
+    if (typeof seagullId !== 'string') throw new ApiError(400, 'A seagullId is required.');
     return this.transaction(() => {
-      const game = this.game();
-      if (game.claim_id !== claimId) throw new ApiError(409, 'That claim is no longer active.');
-      if (game.user_id !== user.id) throw new ApiError(403, 'Only the current claimer can report a seagull cancellation.');
       const now = this.now();
-      this.settle(game, now);
-      this.db.prepare(`
-        UPDATE game SET revision = revision + 1, claim_id = NULL, user_id = NULL, started_at = NULL WHERE id = 1
-      `).run();
+      const gull = this.seagull();
+      const game = this.game();
+      if (!gull || gull.id !== seagullId || gull.claimId !== game.claim_id) {
+        throw new ApiError(409, 'That seagull is no longer available.');
+      }
+      if (game.user_id !== user.id) throw new ApiError(403, 'Only the current claimer can shoot the seagull.');
+      if (gull.shotAt !== null || now < gull.startsAt || now >= gull.pecksAt) {
+        throw new ApiError(409, 'That seagull is no longer available.');
+      }
+      this.db.prepare('UPDATE seagull SET shot_at = ? WHERE id = ?').run(now, gull.id);
+      this.db.prepare('UPDATE game SET revision = revision + 1 WHERE id = 1').run();
+      return this.readSnapshot(now);
+    });
+  }
+
+  advanceSeagull(): Snapshot | null {
+    return this.transaction(() => {
+      const now = this.now();
+      const gull = this.seagull();
+      const game = this.game();
+      if (!gull || gull.claimId !== game.claim_id) return null;
+      if (gull.shotAt !== null) {
+        if (now < gull.shotAt + SEAGULL_SHOT_MS) return null;
+        this.scheduleSeagull(gull.claimId, gull.shotAt + SEAGULL_SHOT_MS);
+        this.db.prepare('UPDATE game SET revision = revision + 1 WHERE id = 1').run();
+      } else {
+        if (now < gull.pecksAt) return null;
+        this.settle(game, gull.pecksAt);
+        this.db.prepare(`
+          UPDATE game SET revision = revision + 1, claim_id = NULL, user_id = NULL, started_at = NULL WHERE id = 1
+        `).run();
+        this.db.prepare('DELETE FROM seagull').run();
+      }
       return this.readSnapshot(now);
     });
   }
@@ -186,7 +250,7 @@ export class Store {
       totalTimeClaimed: integer(row.totalTimeClaimed),
     })) satisfies LeaderboardEntry[];
     return {
-      revision: game.revision, serverTime: now, claim,
+      revision: game.revision, serverTime: now, claim, seagull: this.seagull(),
       lastTimeClaimed: game.last_time, longestTimeClaimed: game.longest_time, leaderboard,
     };
   }

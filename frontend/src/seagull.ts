@@ -1,11 +1,8 @@
-import type { Claim } from '../../shared/types';
+import { SEAGULL_SHOT_MS, SEAGULL_TIMINGS, type Seagull, type Snapshot } from '../../shared/types';
 import { element } from './format';
 
 interface Position { x: number; y: number; dir: number; rot: number }
 export type Theme = 'win95' | '8bit' | 'neon' | 'paper';
-type Behavior = 'dive' | 'hover' | 'snatch';
-const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
-const randomDelay = () => 2500 + Math.random() * 7500;
 const transform = (p: Position) =>
   `translate(${p.x - (70 + 60 * p.dir)}px, ${p.y - 43}px) rotate(${p.rot * p.dir}deg) scaleX(${p.dir})`;
 
@@ -67,7 +64,7 @@ function pixelRects(rows: Record<number, string>, include = (_x: number, _y: num
   return markup;
 }
 
-export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onMine: () => void, onShot: () => void, report: (error: unknown) => void) {
+export function createSeagull(shoot: (seagullId: string) => Promise<void>, onMine: () => void, onShot: () => void, report: (error: unknown) => void) {
   const gull = element('gull', HTMLDivElement);
   const button = element('btn', HTMLButtonElement);
   const bubble = element('bubble', HTMLDivElement);
@@ -76,22 +73,17 @@ export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onM
   const sky = gull.parentElement;
   if (!sky) throw new Error('Missing seagull animation layer.');
   const originalArtwork = svg.innerHTML;
-  const params = new URLSearchParams(location.search);
-  let position: Position = { x: -300, y: -300, dir: 1, rot: 0 };
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let currentId: string | null = null;
-  let busy = false;
+  let state: Snapshot | null = null;
+  let receivedAt = performance.now();
+  let allowedToShoot = false;
+  let pending = false;
   let bubbleTimer: ReturnType<typeof setTimeout> | undefined;
-  let generation = 0;
-  let activeAnimation: Animation | undefined;
-  let activeId: string | null = null;
-  let activeGeneration = 0;
-  let canShoot = false;
-  let shooting = false;
-  let shotFlight: Promise<void> | null = null;
   let currentTheme: Theme = 'win95';
+  let lastShotId: string | null = null;
+  let effect: HTMLElement | null = null;
+  let exit: { position: Position; startedAt: number } | null = null;
 
-  const place = (next: Position) => { position = next; gull.style.transform = transform(next); };
+  const place = (next: Position) => { gull.style.transform = transform(next); };
   const setTheme = (theme: Theme) => {
     currentTheme = theme;
     if (theme === '8bit') {
@@ -105,32 +97,62 @@ export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onM
       svg.innerHTML = theme === 'paper' ? paperArtwork : originalArtwork;
     }
   };
-  setTheme(document.body.dataset.theme === '8bit' ? '8bit' : 'win95');
-  const fly = async (next: Position, ms: number, easing = 'ease-in-out') => {
-    if (shooting) return;
-    const previous = position;
-    place(next);
-    const animation = gull.animate([{ transform: transform(previous) }, { transform: transform(next) }], {
-      duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : ms, easing,
-    });
-    activeAnimation = animation;
-    try { await animation.finished; }
-    finally { if (activeAnimation === animation) activeAnimation = undefined; }
+  const positionAt = (bird: Seagull, time: number): Position => {
+    const rect = button.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + 6;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return { x, y: y - 100, dir: 1, rot: 0 };
+    }
+    let position: Position = bird.behavior === 'dive'
+      ? { x: innerWidth + 220, y: y - 320, dir: -1, rot: 18 }
+      : { x: -260, y: y - 260, dir: 1, rot: 24 };
+    const steps: Array<{ position: Position; duration: number }> = [];
+    if (bird.behavior === 'hover') {
+      steps.push(
+        { position: { x: x - 40, y: y - 120, dir: 1, rot: 0 }, duration: SEAGULL_TIMINGS.hoverApproach },
+        { position: { x: x - 28, y: y - 132, dir: 1, rot: -3 }, duration: SEAGULL_TIMINGS.hoverMove },
+        { position: { x: x - 36, y: y - 112, dir: 1, rot: 2 }, duration: SEAGULL_TIMINGS.hoverMove },
+        { position: { x: x - 36, y: y - 112, dir: 1, rot: 2 }, duration: SEAGULL_TIMINGS.hoverPause },
+      );
+    }
+    steps.push(
+      { position: { x: x + 150, y: y - 135, dir: bird.behavior === 'dive' ? -1 : 1, rot: bird.behavior === 'dive' ? 20 : -16 }, duration: bird.behavior === 'hover' ? SEAGULL_TIMINGS.hoverExit : SEAGULL_TIMINGS.approach },
+      { position: { x, y: y - 260, dir: -1, rot: 14 }, duration: SEAGULL_TIMINGS.orbit },
+      { position: { x: x - 150, y: y - 135, dir: -1, rot: 20 }, duration: SEAGULL_TIMINGS.orbit },
+      { position: { x, y: y - 10, dir: 1, rot: -14 }, duration: SEAGULL_TIMINGS.orbit },
+      { position: { x: x + 150, y: y - 135, dir: 1, rot: -20 }, duration: SEAGULL_TIMINGS.orbit },
+      { position: { x, y: y - 8, dir: 1, rot: 26 }, duration: SEAGULL_TIMINGS.descent },
+    );
+    let elapsed = Math.max(0, time - bird.startsAt);
+    for (const step of steps) {
+      if (elapsed < step.duration) {
+        const t = elapsed / step.duration;
+        const eased = t * t * (3 - 2 * t);
+        return {
+          x: position.x + (step.position.x - position.x) * eased,
+          y: position.y + (step.position.y - position.y) * eased,
+          dir: step.position.dir,
+          rot: position.rot + (step.position.rot - position.rot) * eased,
+        };
+      }
+      elapsed -= step.duration;
+      position = step.position;
+    }
+    return position;
   };
-  const shoot = () => {
-    if (!currentId || activeId !== currentId || activeGeneration !== generation || !busy || !canShoot || shooting || gull.style.display === 'none') return;
-    canShoot = false;
-    shooting = true;
-    gull.classList.remove('is-shootable');
-    activeAnimation?.pause();
-    const frozenTransform = getComputedStyle(gull).transform;
-    activeAnimation?.cancel();
-    gull.style.transform = frozenTransform;
-    onShot();
-
+  const clearEffect = () => {
+    if (!effect) return;
+    effect.remove();
+    effect = null;
+    gull.classList.remove('is-shot-hidden', 'is-dissolving');
+  };
+  const showShot = (bird: Seagull, age: number) => {
+    clearEffect();
+    place(positionAt(bird, bird.shotAt ?? bird.startsAt));
     const theme = currentTheme;
     const bounds = gull.getBoundingClientRect();
-    const effect = document.createElement('div');
+    effect = document.createElement('div');
     effect.className = `shot-effect shot-effect--${theme}`;
     effect.setAttribute('aria-hidden', 'true');
     effect.style.left = `${bounds.left + bounds.width / 2}px`;
@@ -154,107 +176,75 @@ export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onM
     }
     gull.classList.add(theme === 'neon' ? 'is-dissolving' : 'is-shot-hidden');
     sky.append(effect);
-    shotFlight = (async () => {
-      try {
-        await wait(matchMedia('(prefers-reduced-motion: reduce)').matches ? 120 : 1000);
-      } finally {
-        effect.remove();
-        gull.classList.remove('is-shot-hidden', 'is-dissolving');
-      }
-    })();
-  };
-  const peck = async (id: string) => {
-    if (id !== currentId || shooting) return;
-    const head = document.getElementById('head');
-    head?.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(34deg)' }, { transform: 'rotate(0deg)' }], { duration: 216 });
-    await wait(90);
-    if (id !== currentId || shooting || !canShoot) return;
-    canShoot = false;
-    gull.classList.remove('is-shootable');
-    if (!await cancel(id)) return;
-    bubble.style.left = `${Math.min(innerWidth - 50, Math.max(50, position.x - position.dir * 55))}px`;
-    bubble.style.top = `${position.y - 46}px`;
-    bubble.classList.add('show');
-    clearTimeout(bubbleTimer);
-    bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 1300);
-    onMine();
-  };
-  const run = async (id: string, scheduledGeneration: number): Promise<void> => {
-    if (id !== currentId || scheduledGeneration !== generation) return;
-    if (busy) { timer = setTimeout(() => { void run(id, scheduledGeneration); }, 300); return; }
-    busy = true;
-    activeId = id;
-    activeGeneration = scheduledGeneration;
-    const rect = button.getBoundingClientRect();
-    const x = rect.left + rect.width / 2;
-    const y = rect.top + 6;
-    const requested = params.get('behavior');
-    const names: Behavior[] = ['dive', 'hover', 'snatch'];
-    const behavior = names.find(name => name === requested) ?? names[Math.floor(Math.random() * names.length)];
-    gull.style.display = 'block';
-    canShoot = true;
-    gull.classList.add('is-shootable');
-    try {
-      if (behavior === 'dive') {
-        place({ x: innerWidth + 220, y: y - 320, dir: -1, rot: 18 });
-        await fly({ x: x + 150, y: y - 135, dir: -1, rot: 20 }, 900);
-      } else {
-        place({ x: -260, y: y - 260, dir: 1, rot: 24 });
-        if (behavior === 'hover') {
-          await fly({ x: x - 40, y: y - 120, dir: 1, rot: 0 }, 1100);
-          await fly({ x: x - 28, y: y - 132, dir: 1, rot: -3 }, 360);
-          await fly({ x: x - 36, y: y - 112, dir: 1, rot: 2 }, 360);
-          await wait(600);
-        }
-        await fly({ x: x + 150, y: y - 135, dir: 1, rot: -16 }, behavior === 'hover' ? 1000 : 900);
-      }
-      const orbit: Position[] = [
-        { x, y: y - 260, dir: -1, rot: 14 },
-        { x: x - 150, y: y - 135, dir: -1, rot: 20 },
-        { x, y: y - 10, dir: 1, rot: -14 },
-        { x: x + 150, y: y - 135, dir: 1, rot: -20 },
-      ];
-      for (const point of orbit) await fly(point, 650);
-      await fly({ x, y: y - 8, dir: 1, rot: 26 }, 850);
-      await peck(id);
-      await fly({ x: innerWidth + 260, y: y - 280, dir: 1, rot: -16 }, 1100, 'ease-in');
-    } catch (error) {
-      if (!shooting) report(error);
-      if (!shooting && id === currentId && scheduledGeneration === generation) {
-        timer = setTimeout(() => { void run(id, scheduledGeneration); }, 3000);
-      }
-    } finally {
-      if (shotFlight) {
-        try { await shotFlight; }
-        catch (error) { report(error); }
-      }
-      const wasShot = shooting;
-      gull.style.display = 'none';
-      gull.classList.remove('is-shootable');
-      busy = false;
-      canShoot = false;
-      shooting = false;
-      shotFlight = null;
-      activeId = null;
-      if (wasShot && id === currentId && scheduledGeneration === generation) {
-        timer = setTimeout(() => { void run(id, scheduledGeneration); }, randomDelay());
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const animation of [...effect.getAnimations({ subtree: true }), ...svg.getAnimations()]) {
+        animation.currentTime = age;
       }
     }
+    onShot();
   };
-  gull.addEventListener('click', shoot);
+  const render = () => {
+    const now = state ? state.serverTime + performance.now() - receivedAt : 0;
+    const bird = state?.seagull;
+    if (bird && now >= bird.startsAt && (bird.shotAt !== null || now < bird.pecksAt)) {
+      gull.style.display = 'block';
+      const age = bird.shotAt === null ? 0 : now - bird.shotAt;
+      if (bird.shotAt === null) {
+        clearEffect();
+        place(positionAt(bird, now));
+      } else if (age < (matchMedia('(prefers-reduced-motion: reduce)').matches ? 120 : SEAGULL_SHOT_MS)) {
+        if (lastShotId !== bird.id) {
+          lastShotId = bird.id;
+          showShot(bird, Math.max(0, age));
+        }
+      } else {
+        clearEffect();
+        gull.style.display = 'none';
+      }
+      gull.classList.toggle('is-shootable', bird.shotAt === null && now < bird.pecksAt && allowedToShoot && !pending);
+    } else {
+      clearEffect();
+      gull.classList.remove('is-shootable');
+      if (exit && !state?.claim) {
+        const progress = (performance.now() - exit.startedAt) / 1100;
+        if (progress < 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          gull.style.display = 'block';
+          place({ ...exit.position, x: exit.position.x + (innerWidth + 260 - exit.position.x) * progress,
+            y: exit.position.y - 280 * progress, rot: -16, dir: 1 });
+        } else { exit = null; gull.style.display = 'none'; }
+      } else gull.style.display = 'none';
+    }
+    requestAnimationFrame(render);
+  };
+  gull.addEventListener('click', () => {
+    const bird = state?.seagull;
+    const now = state ? state.serverTime + performance.now() - receivedAt : 0;
+    if (!bird || !allowedToShoot || pending || bird.shotAt !== null || now < bird.startsAt || now >= bird.pecksAt) return;
+    pending = true;
+    void shoot(bird.id).catch(report).finally(() => { pending = false; });
+  });
+  requestAnimationFrame(render);
   return {
     setTheme,
-    update(claim: Claim | null, userId: string | undefined, serverTime: number) {
-      const id = claim?.userId === userId ? claim?.id ?? null : null;
-      if (id === currentId) return;
-      currentId = id;
-      generation++;
-      clearTimeout(timer);
-      if (!id || !claim) return;
-      const input = Number(params.get('delay') ?? NaN);
-      const delay = Number.isFinite(input) && input >= 0 ? input : randomDelay();
-      const scheduledGeneration = generation;
-      timer = setTimeout(() => { void run(id, scheduledGeneration); }, Math.max(0, delay - (serverTime - claim.startedAt)));
+    update(next: Snapshot, canShoot: boolean) {
+      const previous = state;
+      if (previous?.claim && previous.seagull && !next.claim && previous.seagull.shotAt === null &&
+          next.serverTime >= previous.seagull.pecksAt) {
+        const position = positionAt(previous.seagull, previous.seagull.pecksAt);
+        exit = { position, startedAt: performance.now() };
+        bubble.style.left = `${Math.min(innerWidth - 50, Math.max(50, position.x - 55))}px`;
+        bubble.style.top = `${position.y - 46}px`;
+        bubble.classList.add('show');
+        clearTimeout(bubbleTimer);
+        bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 1300);
+        onMine();
+      } else if (next.claim && next.claim.id !== previous?.claim?.id) {
+        exit = null;
+      }
+      if (next.seagull?.id !== previous?.seagull?.id) clearEffect();
+      state = next;
+      allowedToShoot = canShoot;
+      receivedAt = performance.now();
     },
   };
 }

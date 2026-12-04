@@ -18,6 +18,7 @@ const server = app.listen(port, () => {
 });
 server.on('error', error => {
   console.error(JSON.stringify({ level: 'error', event: 'server_failed', code: 'code' in error ? error.code : 'unknown' }));
+  closeStreams();
   store.close();
   process.exitCode = 1;
 });

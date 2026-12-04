@@ -58,7 +58,7 @@ frontend/
     main.ts              Application wiring and live state
     api.ts               HTTP client
     view.ts              DOM rendering
-    seagull.ts           Local delay and dive/hover/snatch animations
+    seagull.ts           Server-timed dive/hover/snatch animations
     audio.ts             Sound and mute controls
     format.ts            Time formatting and DOM helpers
 backend/
@@ -90,19 +90,18 @@ The standalone username experiments can be opened directly in a browser:
   snapshot and advance locally between updates. The leaderboard uses settled
   totals, sorted by total claimed time descending, then clicks descending, then
   username and ID for deterministic ties; it returns at most ten entries.
-- A seagull peck ends and credits the current claim without assigning a new owner.
-  Its random delay and animations remain in the current claimer's frontend.
-  Only that user's authenticated browser can report the peck, and it must include
-  the exact claim ID. Stale and duplicate pecks return `409` without modifying
-  statistics. Multiple owner tabs can animate, but only one cancellation wins.
-- If all of the owner's tabs are closed, no seagull runs: the server keeps the
-  claim until the owner returns. Background tab throttling may delay
-  a peck. This is intentional while the seagull timer remains frontend-owned.
-  The animation itself is local; other browsers receive the resulting state change.
+- The server schedules each seagull's flight and peck. All browsers receive the
+  same behavior and timestamps, including on reconnect, and draw the flight
+  relative to their own button. Network latency may cause small visual differences.
+  The peck ends and credits the claim even when the owner has closed every tab.
+- Only the authenticated player who currently owns the button can shoot the
+  seagull during its flight. Everyone sees the shot, and a new seagull is scheduled.
+  Other players receive `403`; duplicate, stale, early and late shots return `409`.
+  The button remains claimed.
 - SQLite transactions settle the previous claim and replace or clear it atomically.
-  Users, session hashes, active claim and streaks survive restarts. Elapsed time
-  includes server downtime. Keep the host clock synchronized; negative durations
-  from clock adjustments are clamped to zero.
+  Users, session hashes, active claim, seagull schedule and streaks survive restarts.
+  Overdue events are processed on startup using their scheduled times. Keep the
+  host clock synchronized; negative durations from clock adjustments are clamped to zero.
 
 ## API
 
@@ -113,28 +112,28 @@ use TypeScript-style camelCase: `numberOfClicks` and `totalTimeClaimed`.
 | --- | --- | --- |
 | POST | `/api/users` | `{ "username": "Alice" }` creates a user with a random persistent avatar, sets an HttpOnly SameSite session cookie, returns `{ user }` |
 | GET | `/api/me` | `{ user }`, or `{ "user": null }` |
-| GET | `/api/state` | Current snapshot: revision, serverTime, claim (including owner avatar), last/longest durations, leaderboard |
+| GET | `/api/state` | Current snapshot: revision, serverTime, claim, seagull schedule and shot state, last/longest durations, leaderboard |
 | GET | `/api/leaderboard` | Up to ten `{ username, avatar, numberOfClicks, totalTimeClaimed }` objects |
 | POST | `/api/claims` | Authenticated claim when unclaimed; returns `409` if already claimed |
-| POST | `/api/claims/cancel` | Authenticated `{ "claimId": "..." }` seagull cancellation; returns a snapshot |
+| POST | `/api/seagull/shoot` | Owner's authenticated `{ "seagullId": "..." }` shot; returns a snapshot, `403` for another user or `409` if the seagull cannot be shot |
 | GET | `/api/events` | Server-Sent Events: full snapshot on connection and each mutation, with heartbeat comments |
 
 SSE is sufficient because updates only travel server-to-browser; actions use HTTP.
 EventSource reconnects automatically and receives the latest full state. Revisions
 prevent delayed responses from overwriting newer state. No WebSocket service is needed.
 Run **one API process** per database: live event subscribers are process-local.
+After deploying this version, reload existing browser tabs to replace the old
+client-driven seagull code.
 
 Sessions last 30 days and store only a token hash in SQLite. This initial version
 has no password login or account recovery: losing/expiring the cookie means choosing
 a new username, not taking over an existing user's statistics. Protect and back up
 the SQLite database; do not expose it through the static server. Public deployment
 also needs HTTPS, request/rate limits at the edge, and an account recovery strategy.
-Because pecks are frontend-reported, their random delay is not cheat-proof.
 
 Requests produce JSON logs with `traceid` (also returned in `X-Trace-Id`) and
 OpenTelemetry request spans. Cookies, usernames, request bodies and query strings
 are not logged. The default tracer provider has no exporter; configure span
 processors/exporters in `backend/src/index.ts` for your telemetry collector.
 
-Seagull testing controls: `?delay=1500&behavior=dive` (also `hover` or `snatch`).
 Use the mute button or **M** outside input fields to toggle sound.

@@ -10,7 +10,7 @@ import { createApp } from '../src/app.js';
 import { ApiError, Store } from '../src/store.js';
 import { AVATAR_IDS, type Snapshot } from '../../shared/types.js';
 
-test('only the seagull can end an active claim', () => {
+test('the server settles an active claim when the seagull pecks', () => {
   let now = 1000;
   const store = new Store(':memory:', () => now);
   try {
@@ -26,15 +26,19 @@ test('only the seagull can end an active claim', () => {
     assert.throws(() => store.claim(alice.user), (error: unknown) => error instanceof ApiError && error.status === 409);
     assert.equal(store.snapshot().claim?.id, first.claim?.id);
     assert.equal(store.userForToken(alice.token)?.numberOfClicks, 0);
-    assert.throws(() => store.cancel(bob.user, first.claim?.id), (error: unknown) => error instanceof ApiError && error.status === 403);
-    const cancelled = store.cancel(alice.user, first.claim?.id);
+    assert.ok(first.seagull);
+    assert.equal(store.advanceSeagull(), null);
+    now = first.seagull.pecksAt;
+    const cancelled = store.advanceSeagull();
+    assert.ok(cancelled);
     assert.equal(cancelled.claim, null);
-    assert.equal(cancelled.lastTimeClaimed, 1234);
-    assert.equal(cancelled.longestTimeClaimed, 1234);
-    assert.deepEqual(store.userForToken(alice.token), { ...alice.user, numberOfClicks: 1, totalTimeClaimed: 1234 });
-    assert.throws(() => store.cancel(alice.user, first.claim?.id), ApiError);
+    const duration = first.seagull.pecksAt - 1000;
+    assert.equal(cancelled.lastTimeClaimed, duration);
+    assert.equal(cancelled.longestTimeClaimed, duration);
+    assert.deepEqual(store.userForToken(alice.token), { ...alice.user, numberOfClicks: 1, totalTimeClaimed: duration });
+    assert.equal(store.advanceSeagull(), null);
     now += 10000;
-    assert.equal(store.userForToken(alice.token)?.totalTimeClaimed, 1234);
+    assert.equal(store.userForToken(alice.token)?.totalTimeClaimed, duration);
   } finally { store.close(); }
 });
 
@@ -49,20 +53,29 @@ test('a same-user click cannot restart an active claim timer', () => {
     assert.equal(store.snapshot().claim?.id, first.claim?.id);
     assert.equal(store.snapshot().claim?.startedAt, 1000);
     assert.equal(store.userForToken(token)?.numberOfClicks, 0);
-    store.cancel(user, first.claim?.id);
-    assert.equal(store.userForToken(token)?.totalTimeClaimed, 100);
+    assert.ok(first.seagull);
+    now = first.seagull.pecksAt;
+    store.advanceSeagull();
+    assert.equal(store.userForToken(token)?.totalTimeClaimed, now - 1000);
   } finally { store.close(); }
 });
 
 test('leaderboard is computed as a deterministic top ten ordered by total time, then clicks', () => {
   let now = 1000;
-  const store = new Store(':memory:', () => now);
+  let randomness = 0;
+  let chooseBehavior = true;
+  const store = new Store(':memory:', () => now, () => {
+    chooseBehavior = !chooseBehavior;
+    return chooseBehavior ? randomness : 0;
+  });
   try {
     for (let i = 0; i < 12; i++) {
       const { user } = store.createUser(`User${String(i).padStart(2, '0')}`);
+      randomness = i / 12;
       const claim = store.claim(user);
-      now += (i + 1) * 100;
-      store.cancel(user, claim.claim?.id);
+      assert.ok(claim.seagull);
+      now = claim.seagull.pecksAt;
+      store.advanceSeagull();
     }
     const board = store.snapshot().leaderboard;
     assert.equal(board.length, 10);
@@ -70,10 +83,12 @@ test('leaderboard is computed as a deterministic top ten ordered by total time, 
     assert.equal(board[9].username, 'User02');
     assert.deepEqual(Object.keys(board[0]).sort(), ['avatar', 'numberOfClicks', 'totalTimeClaimed', 'username']);
     const { user } = store.createUser('Tied');
+    randomness = 0;
     for (let i = 0; i < 2; i++) {
       const claim = store.claim(user);
-      now += 600;
-      store.cancel(user, claim.claim?.id);
+      assert.ok(claim.seagull);
+      now = claim.seagull.pecksAt;
+      store.advanceSeagull();
     }
     assert.equal(store.snapshot().leaderboard[0].username, 'Tied');
   } finally { store.close(); }
@@ -92,8 +107,11 @@ test('users, sessions, statistics and an active claim survive reopening SQLite',
     store = new Store(filename, () => now);
     assert.equal(store.snapshot().claim?.id, claim.claim?.id);
     assert.equal(store.userForToken(token)?.avatar, user.avatar);
-    store.cancel(user, claim.claim?.id);
-    assert.equal(store.userForToken(token)?.totalTimeClaimed, 2500);
+    assert.ok(claim.seagull);
+    assert.deepEqual(store.snapshot().seagull, claim.seagull);
+    now = claim.seagull.pecksAt;
+    store.advanceSeagull();
+    assert.equal(store.userForToken(token)?.totalTimeClaimed, now - 1000);
     assert.equal(store.userForToken('invalid'), null);
     now += 31 * 86400_000;
     assert.equal(store.userForToken(token), null);
@@ -126,9 +144,81 @@ test('existing users receive a stable default avatar when the database is upgrad
   }
 });
 
-test('API validates identities, rejects impersonation and allows only one active claim', async () => {
+test('an active legacy claim receives a seagull without losing its statistics', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'mine-test-'));
+  const filename = path.join(directory, 'mine.sqlite');
+  const legacyDb = new DatabaseSync(filename);
+  legacyDb.exec(`
+    CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE,
+      avatar TEXT NOT NULL DEFAULT 'crab', number_of_clicks INTEGER NOT NULL DEFAULT 0,
+      total_time_claimed INTEGER NOT NULL DEFAULT 0);
+    INSERT INTO users VALUES ('user', 'Legacy', 'crab', 2, 500);
+    CREATE TABLE game (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 0, claim_id TEXT,
+      user_id TEXT, started_at INTEGER, last_time INTEGER, longest_time INTEGER);
+    INSERT INTO game VALUES (1, 3, 'claim', 'user', 1000, 100, 200);
+  `);
+  legacyDb.close();
+  const store = new Store(filename, () => 2000, () => 0);
+  try {
+    const snapshot = store.snapshot();
+    assert.equal(snapshot.claim?.id, 'claim');
+    assert.equal(snapshot.seagull?.claimId, 'claim');
+    assert.equal(snapshot.seagull?.startsAt, 4500);
+    assert.equal(snapshot.leaderboard[0].totalTimeClaimed, 500);
+    assert.equal(snapshot.revision, 4);
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true });
+  }
+});
+
+test('restart resumes a shot and settles an overdue claim without connected clients', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'mine-test-'));
+  const filename = path.join(directory, 'mine.sqlite');
   let now = 1000;
-  const store = new Store(':memory:', () => now++);
+  let store = new Store(filename, () => now, () => 0);
+  let closeStreams: (() => void) | undefined;
+  try {
+    const { user, token } = store.createUser('Persistent');
+    const claimed = store.claim(user);
+    assert.ok(claimed.seagull);
+    now = claimed.seagull.startsAt;
+    store.shoot(user, claimed.seagull.id);
+    store.close();
+    now += 1000 + 2500 + 4440 + 500;
+    store = new Store(filename, () => now, () => 0);
+    ({ closeStreams } = createApp(store));
+    const settled = store.snapshot();
+    assert.equal(settled.claim, null);
+    assert.equal(settled.seagull, null);
+    assert.equal(store.userForToken(token)?.numberOfClicks, 1);
+    assert.equal(store.userForToken(token)?.totalTimeClaimed, now - 1000 - 500);
+  } finally {
+    closeStreams?.();
+    store.close();
+    rmSync(directory, { recursive: true });
+  }
+});
+
+test('the server pecks when no clients are connected', async () => {
+  let now = 1000;
+  const store = new Store(':memory:', () => now, () => 0);
+  const { user, token } = store.createUser('Absent');
+  const claimed = store.claim(user);
+  assert.ok(claimed.seagull);
+  now = claimed.seagull.pecksAt - 20;
+  const { closeStreams } = createApp(store);
+  try {
+    now = claimed.seagull.pecksAt;
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.equal(store.snapshot().claim, null);
+    assert.equal(store.userForToken(token)?.numberOfClicks, 1);
+  } finally { closeStreams(); store.close(); }
+});
+
+test('only the claim owner can shoot the seagull, and a shot is accepted once', async () => {
+  let now = 1000;
+  const store = new Store(':memory:', () => now, () => 0);
   const { app, closeStreams } = createApp(store);
   try {
     const anonymous = supertest(app);
@@ -159,10 +249,36 @@ test('API validates identities, rejects impersonation and allows only one active
     const owner = latest.claim?.username === 'Alice' ? alice : bob;
     const nonOwner = owner === alice ? bob : alice;
     await owner.post('/api/claims').send({}).expect(409);
-    await nonOwner.post('/api/claims/cancel').send({ claimId: latest.claim?.id }).expect(403);
-    await owner.post('/api/claims/cancel').send({}).expect(400);
-    await owner.post('/api/claims/cancel').send({ claimId: latest.claim?.id }).expect(200);
-    await owner.post('/api/claims/cancel').send({ claimId: latest.claim?.id }).expect(409);
+    assert.ok(latest.seagull);
+    await anonymous.post('/api/seagull/shoot').send({ seagullId: latest.seagull.id }).expect(401);
+    await owner.post('/api/claims/cancel').send({ claimId: latest.claim?.id }).expect(404);
+    await owner.post('/api/seagull/shoot').send({}).expect(400);
+    await owner.post('/api/seagull/shoot').send({ seagullId: latest.seagull.id }).expect(409);
+    now = latest.seagull.startsAt;
+    await nonOwner.post('/api/seagull/shoot').send({ seagullId: latest.seagull.id }).expect(403);
+    assert.equal(store.snapshot().seagull?.shotAt, null);
+    assert.equal(store.snapshot().revision, latest.revision);
+    await owner.post('/api/seagull/shoot').send({ seagullId: latest.seagull.id }).expect(200);
+    await owner.post('/api/seagull/shoot').send({ seagullId: latest.seagull.id }).expect(409);
+    assert.equal(store.snapshot().claim?.id, latest.claim?.id);
+    now += 1000;
+    assert.ok(store.advanceSeagull());
+    const next = store.snapshot().seagull;
+    assert.ok(next);
+    await nonOwner.post('/api/seagull/shoot').send({ seagullId: latest.seagull.id }).expect(409);
+    now = next.startsAt;
+    const shots = await Promise.all([
+      owner.post('/api/seagull/shoot').send({ seagullId: next.id }),
+      owner.post('/api/seagull/shoot').send({ seagullId: next.id }),
+    ]);
+    assert.deepEqual(shots.map(response => response.status).sort(), [200, 409]);
+    now += 1000;
+    assert.ok(store.advanceSeagull());
+    const final = store.snapshot().seagull;
+    assert.ok(final);
+    now = final.pecksAt;
+    await owner.post('/api/seagull/shoot').send({ seagullId: final.id }).expect(409);
+    assert.ok(store.advanceSeagull());
     const board = await anonymous.get('/api/leaderboard').expect(200);
     assert.equal(board.body.reduce((sum: number, entry: { numberOfClicks: number }) => sum + entry.numberOfClicks, 0), 1);
     await anonymous.get('/api/not-found').expect(404);
@@ -181,7 +297,8 @@ test('secure sessions work behind a trusted local HTTPS proxy', async () => {
 });
 
 test('two event streams receive matching live state and reconnect with the current claim', async () => {
-  const store = new Store(':memory:');
+  let now = 1000;
+  const store = new Store(':memory:', () => now, () => 0);
   const { app, closeStreams } = createApp(store);
   const server = app.listen(0, '127.0.0.1');
   const controllers: AbortController[] = [];
@@ -219,13 +336,25 @@ test('two event streams receive matching live state and reconnect with the curre
     const agent = supertest.agent(app);
     await agent.post('/api/users').send({ username: 'Live' }).expect(201);
     await Promise.all([first(), second()]);
+    const shooter = supertest.agent(app);
+    await shooter.post('/api/users').send({ username: 'Shooter' }).expect(201);
+    await Promise.all([first(), second()]);
     const claimed = await agent.post('/api/claims').send({}).expect(200);
     const updates = await Promise.all([first(), second()]);
     for (const update of updates) assert.deepEqual(update, claimed.body);
     const reconnected = await subscribe();
-    assert.equal((await reconnected()).claim?.id, claimed.body.claim.id);
-    await agent.post('/api/claims/cancel').send({ claimId: claimed.body.claim.id }).expect(200);
-    for (const next of [first, second, reconnected]) assert.equal((await next()).claim, null);
+    const restored = await reconnected();
+    assert.equal(restored.claim?.id, claimed.body.claim.id);
+    assert.deepEqual(restored.seagull, claimed.body.seagull);
+    now = claimed.body.seagull.startsAt;
+    await shooter.post('/api/seagull/shoot').send({ seagullId: claimed.body.seagull.id }).expect(403);
+    const shot = await agent.post('/api/seagull/shoot').send({ seagullId: claimed.body.seagull.id }).expect(200);
+    for (const next of [first, second, reconnected]) assert.deepEqual(await next(), shot.body);
+    const late = await subscribe();
+    assert.deepEqual((await late()).seagull, shot.body.seagull);
+    now += 1000 + 2500 + 4440;
+    for (const next of [first, second, reconnected, late]) assert.equal((await next()).seagull?.shotAt, null);
+    for (const next of [first, second, reconnected, late]) assert.equal((await next()).claim, null);
   } finally {
     for (const controller of controllers) controller.abort();
     closeStreams();

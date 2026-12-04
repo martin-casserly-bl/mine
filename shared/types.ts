@@ -32,10 +32,34 @@ export interface Claim {
   startedAt: number;
 }
 
+export const SEAGULL_TIMINGS = {
+  approach: 900, hoverApproach: 1100, hoverMove: 360, hoverPause: 600,
+  hoverExit: 1000, orbit: 650, descent: 850, peck: 90,
+} as const;
+const flight = SEAGULL_TIMINGS.approach + 4 * SEAGULL_TIMINGS.orbit + SEAGULL_TIMINGS.descent + SEAGULL_TIMINGS.peck;
+export const SEAGULL_FLIGHT_MS = {
+  dive: flight,
+  snatch: flight,
+  hover: flight - SEAGULL_TIMINGS.approach + SEAGULL_TIMINGS.hoverApproach +
+    2 * SEAGULL_TIMINGS.hoverMove + SEAGULL_TIMINGS.hoverPause + SEAGULL_TIMINGS.hoverExit,
+} as const;
+export const SEAGULL_SHOT_MS = 1000;
+export type SeagullBehavior = keyof typeof SEAGULL_FLIGHT_MS;
+
+export interface Seagull {
+  id: string;
+  claimId: string;
+  behavior: SeagullBehavior;
+  startsAt: number;
+  pecksAt: number;
+  shotAt: number | null;
+}
+
 export interface Snapshot {
   revision: number;
   serverTime: number;
   claim: Claim | null;
+  seagull: Seagull | null;
   lastTimeClaimed: number | null;
   longestTimeClaimed: number | null;
   leaderboard: LeaderboardEntry[];

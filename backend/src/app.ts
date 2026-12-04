@@ -2,7 +2,7 @@ import express, { type ErrorRequestHandler, type Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { trace, SpanStatusCode } from '@opentelemetry/api';
 import { ApiError, Store } from './store.js';
-import type { Snapshot } from '../../shared/types.js';
+import { SEAGULL_SHOT_MS, type Snapshot } from '../../shared/types.js';
 
 const sessionToken = (cookie = '') => cookie.split(';').map(part => part.trim())
   .find(part => part.startsWith('mine_session='))?.slice('mine_session='.length);
@@ -45,6 +45,29 @@ export function createApp(store: Store, secureCookies = false) {
       if (!client.write(event)) client.destroy();
     }
   };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let closed = false;
+  const schedule = () => {
+    clearTimeout(timer);
+    if (closed) return;
+    let update = store.advanceSeagull();
+    while (update) {
+      publish(update);
+      update = store.advanceSeagull();
+    }
+    const snapshot = store.snapshot();
+    const gull = snapshot.seagull;
+    if (!gull) return;
+    const deadline = gull.shotAt === null ? gull.pecksAt : gull.shotAt + SEAGULL_SHOT_MS;
+    timer = setTimeout(runScheduler, Math.min(2147483647, Math.max(0, deadline - snapshot.serverTime)));
+  };
+  const runScheduler = () => {
+    try { schedule(); }
+    catch (error) {
+      console.error(JSON.stringify({ level: 'error', event: 'seagull_scheduler_failed', message: error instanceof Error ? error.message : String(error) }));
+      if (!closed) timer = setTimeout(runScheduler, 1000);
+    }
+  };
   const requireUser = (cookie: string | undefined) => {
     const user = store.userForToken(sessionToken(cookie));
     if (!user) throw new ApiError(401, 'Choose a username before claiming the button.');
@@ -64,11 +87,13 @@ export function createApp(store: Store, secureCookies = false) {
   app.post('/api/claims', (req, res) => {
     const snapshot = store.claim(requireUser(req.headers.cookie));
     publish(snapshot);
+    schedule();
     res.json(snapshot);
   });
-  app.post('/api/claims/cancel', (req, res) => {
-    const snapshot = store.cancel(requireUser(req.headers.cookie), req.body?.claimId);
+  app.post('/api/seagull/shoot', (req, res) => {
+    const snapshot = store.shoot(requireUser(req.headers.cookie), req.body?.seagullId);
     publish(snapshot);
+    schedule();
     res.json(snapshot);
   });
   app.get('/api/events', (req, res) => {
@@ -93,5 +118,11 @@ export function createApp(store: Store, secureCookies = false) {
     res.status(status).json({ error: message });
   };
   app.use(errors);
-  return { app, closeStreams: () => { for (const client of clients) client.end(); clients.clear(); } };
+  schedule();
+  return { app, closeStreams: () => {
+    closed = true;
+    clearTimeout(timer);
+    for (const client of clients) client.end();
+    clients.clear();
+  } };
 }

@@ -16,12 +16,24 @@ const audio = createAudio();
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 const report = (error: unknown) => message(error instanceof Error ? error.message : 'An unexpected error occurred.', true);
 const connection = () => renderConnection(online, user, pending, snapshot?.claim !== null && snapshot?.claim !== undefined);
-const gull = createSeagull(async claimId => {
+const gull = createSeagull(async seagullId => {
+  audio.unlock();
   try {
-    apply(await request<Snapshot>('/claims/cancel', { claimId }));
-    return true;
+    apply(await request<Snapshot>('/seagull/shoot', { seagullId }));
   } catch (error) {
-    if (error instanceof RequestError && error.status === 409) return false;
+    if (error instanceof RequestError && error.status === 409) {
+      apply(await request<Snapshot>('/state'));
+      message(error.message, true);
+      return;
+    }
+    if (error instanceof RequestError && error.status === 401) {
+      user = null;
+      syncGullIdentity();
+      setProfileVisible(false);
+      renderIdentity(null);
+      ui.joinError.textContent = error.message;
+      connection();
+    }
     throw error;
   }
 }, () => { void audio.mine(); }, () => audio.shot(), report);
@@ -60,9 +72,19 @@ function apply(next: Snapshot): void {
   snapshot = next;
   receivedAt = performance.now();
   renderSnapshot(next);
-  gull.update(next.claim, user?.id, next.serverTime);
+  gull.update(next, isClaimOwner(next));
   connection();
   if (changed && !ui.profilePanel.hidden) void refreshProfile();
+}
+
+function isClaimOwner(state: Snapshot): boolean {
+  return user !== null && state.claim?.userId === user.id;
+}
+
+function syncGullIdentity(): void {
+  if (snapshot) {
+    gull.update({ ...snapshot, serverTime: snapshot.serverTime + performance.now() - receivedAt }, isClaimOwner(snapshot));
+  }
 }
 
 function setProfileVisible(visible: boolean): void {
@@ -78,6 +100,7 @@ async function refreshProfile(): Promise<void> {
     if (currentRequest !== profileRequest || ui.profilePanel.hidden) return;
     user = result.user;
     if (!user) {
+      syncGullIdentity();
       setProfileVisible(false);
       renderIdentity(null);
       ui.joinError.textContent = 'Your session has expired. Choose a username to join.';
@@ -143,7 +166,7 @@ ui.form.addEventListener('submit', event => {
     user = result.user;
     renderIdentity(user);
     connection();
-    if (snapshot) gull.update(snapshot.claim, user.id, snapshot.serverTime);
+    syncGullIdentity();
     message('Click the button to claim it.');
   }).catch((error: unknown) => {
     clearInterval(animationTimer);
@@ -166,6 +189,7 @@ ui.button.addEventListener('click', () => {
   }).catch(error => {
     if (error instanceof RequestError && error.status === 401) {
       user = null;
+      syncGullIdentity();
       setProfileVisible(false);
       renderIdentity(null);
       element('joinError', HTMLParagraphElement).textContent = error.message;
