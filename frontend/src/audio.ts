@@ -3,6 +3,8 @@ import { element } from './format';
 export function createAudio() {
   const button = element('mute', HTMLButtonElement);
   const sound = new Audio('/Mine.m4a');
+  sound.preload = 'auto';
+  sound.load();
   let context: AudioContext | undefined;
   let muted = false;
   const getContext = () => {
@@ -60,7 +62,6 @@ export function createAudio() {
   sync();
   return {
     unlock: () => {
-      sound.load();
       try {
         const audioContext = getContext();
         if (audioContext.state !== 'running') {
