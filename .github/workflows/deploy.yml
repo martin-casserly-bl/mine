@@ -11,12 +11,13 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.1.7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v4.0.3
         with:
-          node-version: 24
+          node-version: '24'
+          cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
@@ -41,9 +42,9 @@ jobs:
             dist/ \
             ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/home/${{ secrets.SSH_USER }}/apps/mine/dist/
 
-      - name: Upload package.json
+      - name: Upload package.json and package-lock.json
         run: |
-          scp -P ${{ secrets.SSH_PORT }} package.json \
+          scp -P ${{ secrets.SSH_PORT }} package.json package-lock.json \
             ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/home/${{ secrets.SSH_USER }}/apps/mine/
 
       - name: Install production dependencies
