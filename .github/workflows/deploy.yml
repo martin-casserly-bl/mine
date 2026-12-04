@@ -39,10 +39,16 @@ jobs:
 
       - name: Sync build artifacts
         run: |
-          rsync -av --delete \
-            -e "ssh -p ${{ secrets.SSH_PORT }}" \
-            dist/ \
-            ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/home/${{ secrets.SSH_USER }}/apps/mine/dist/
+          tar -C dist -cf - . | ssh -p ${{ secrets.SSH_PORT }} \
+            ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} '
+              set -e
+              mkdir -p ~/apps/mine
+              tmp=$(mktemp -d ~/apps/mine/.dist.XXXXXX)
+              trap '"'"'rm -rf "$tmp"'"'"' EXIT
+              tar -xf - -C "$tmp"
+              rm -rf ~/apps/mine/dist
+              mv "$tmp" ~/apps/mine/dist
+            '
 
       - name: Upload package.json and package-lock.json
         run: |
