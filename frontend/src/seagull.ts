@@ -2,7 +2,7 @@ import { SEAGULL_SHOT_MS, SEAGULL_TIMINGS, type Seagull, type Snapshot } from '.
 import { element } from './format';
 
 interface Position { x: number; y: number; dir: number; rot: number }
-export type Theme = 'win95' | '8bit' | 'neon' | 'paper';
+export type Theme = 'win95' | '8bit' | 'neon' | 'paper' | 'bjorn-lunden';
 const transform = (p: Position) =>
   `translate(${p.x - (70 + 60 * p.dir)}px, ${p.y - 43}px) rotate(${p.rot * p.dir}deg) scaleX(${p.dir})`;
 
@@ -171,6 +171,8 @@ export function createSeagull(shoot: (seagullId: string) => Promise<void>, onMin
       effect.innerHTML = '<div class="shot-pixel-burst"></div><i></i><i></i><i></i><i></i><i></i><i></i>';
     } else if (theme === 'neon') {
       effect.innerHTML = '<i></i><i></i><i></i><i></i><i></i>';
+    } else if (theme === 'bjorn-lunden') {
+      effect.innerHTML = '<div class="shot-bl-badge">✓</div><i></i><i></i><i></i><i></i>';
     } else {
       effect.innerHTML = '<div class="shot-win-window"><div class="shot-win-title">GULL.EXE <span>×</span></div><div class="shot-win-message"><b>!</b><span>Not responding</span></div></div>';
     }

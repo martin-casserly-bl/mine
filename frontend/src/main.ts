@@ -39,7 +39,7 @@ const gull = createSeagull(async seagullId => {
 }, () => { void audio.mine(); }, () => audio.shot(), report);
 
 function isTheme(value: string | null | undefined): value is Theme {
-  return value === 'win95' || value === '8bit' || value === 'neon' || value === 'paper';
+  return value === 'win95' || value === '8bit' || value === 'neon' || value === 'paper' || value === 'bjorn-lunden';
 }
 
 const themeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-theme-choice]'));

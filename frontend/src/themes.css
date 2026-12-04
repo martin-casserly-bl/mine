@@ -210,6 +210,166 @@ body[data-theme="paper"] .gull #head path.paper-crease { fill: none; }
 body[data-theme="paper"] .bubble { border-color: #665645; background: #fffaf0; color: #493c31; }
 body[data-theme="paper"] .bubble::after { background: #fffaf0; border-color: #665645; }
 
+body[data-theme="bjorn-lunden"] {
+  --face: #fff;
+  --ink: #242424;
+  --shadow: #cfd0d2;
+  --green: #668f64;
+  --orange: #ffb600;
+  --font: 'Segoe UI', Arial, sans-serif;
+  --mono: 'Segoe UI', Arial, sans-serif;
+  background: #f0f1f2;
+  color: var(--ink);
+  font: 14px/1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+body[data-theme="bjorn-lunden"] .app { width: min(100%, 520px); padding-bottom: 0; }
+body[data-theme="bjorn-lunden"] .window,
+body[data-theme="bjorn-lunden"] .join-dialog {
+  padding: 0;
+  border: 1px solid #e8e8e8;
+  border-radius: 20px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 2px 6px #0000000d, 0 8px 24px #00000008;
+}
+body[data-theme="bjorn-lunden"] .titlebar {
+  height: auto;
+  padding: 20px 24px 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 18px;
+}
+body[data-theme="bjorn-lunden"] .titlebar .icon,
+body[data-theme="bjorn-lunden"] .titlebar .tb,
+body[data-theme="bjorn-lunden"] .menubar { display: none; }
+body[data-theme="bjorn-lunden"] .app .titlebar .title { font-size: 20px; }
+body[data-theme="bjorn-lunden"] .content,
+body[data-theme="bjorn-lunden"] .pbody,
+body[data-theme="bjorn-lunden"] .profile-content,
+body[data-theme="bjorn-lunden"] .join-content { padding: 20px 24px 24px; }
+body[data-theme="bjorn-lunden"] #message,
+body[data-theme="bjorn-lunden"] #owner,
+body[data-theme="bjorn-lunden"] .eyebrow,
+body[data-theme="bjorn-lunden"] .profile-note { color: #65686c; }
+body[data-theme="bjorn-lunden"] .timefield { gap: 8px; }
+body[data-theme="bjorn-lunden"] .time {
+  padding: 18px;
+  border-radius: 12px;
+  background: #f0f1f2;
+  color: #242424;
+  box-shadow: none;
+  font: 700 clamp(26px, 6vw, 36px)/1.2 var(--font);
+}
+body[data-theme="bjorn-lunden"] .time.is-frozen { color: #777b80; }
+body[data-theme="bjorn-lunden"] .seat { padding: 0; }
+body[data-theme="bjorn-lunden"] .btn {
+  min-height: 100px;
+  height: auto;
+  padding: 20px;
+  border-radius: 12px;
+  background: #ffb600;
+  color: #242424;
+  box-shadow: none;
+  font: 700 17px/1.35 var(--font);
+  letter-spacing: 0;
+}
+body[data-theme="bjorn-lunden"] .btn:not(:disabled):hover { background: #eaa600; }
+body[data-theme="bjorn-lunden"] .btn.is-down { background: #ffe9aa; box-shadow: none; }
+body[data-theme="bjorn-lunden"] .btn.is-down span { transform: none; }
+body[data-theme="bjorn-lunden"] .btn:disabled:not(.is-down) { background: #e7e8ea; color: #62656a; }
+body[data-theme="bjorn-lunden"] .btn:focus-visible,
+body[data-theme="bjorn-lunden"] .theme-switcher button:focus-visible,
+body[data-theme="bjorn-lunden"] .identity button:focus-visible,
+body[data-theme="bjorn-lunden"] .profile-action:focus-visible {
+  outline: 2px solid #785400;
+  outline-offset: 3px;
+}
+body[data-theme="bjorn-lunden"] .stats {
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid #e5e6e8;
+  border-radius: 12px;
+  box-shadow: none;
+}
+body[data-theme="bjorn-lunden"] .stats legend { padding: 0 6px; background: #fff; font-weight: 600; }
+body[data-theme="bjorn-lunden"] .stat .val { background: transparent; box-shadow: none; font: 600 14px/1.4 var(--font); }
+body[data-theme="bjorn-lunden"] .statusbar { gap: 8px; padding: 0 24px 20px; }
+body[data-theme="bjorn-lunden"] .pane { color: #65686c; box-shadow: none; }
+body[data-theme="bjorn-lunden"] .led { border: 0; border-radius: 50%; box-shadow: none; }
+body[data-theme="bjorn-lunden"] .pbody h1 { margin: 0; font-size: 15px; }
+body[data-theme="bjorn-lunden"] .pbody table { color: var(--ink); }
+body[data-theme="bjorn-lunden"] .pbody th,
+body[data-theme="bjorn-lunden"] .pbody td { padding: 10px 6px; border: 0; border-bottom: 1px solid #e9eaec; }
+body[data-theme="bjorn-lunden"] .pbody th { color: #65686c; font-size: 12px; }
+body[data-theme="bjorn-lunden"] .theme-switcher {
+  padding: 5px;
+  border: 1px solid #e3e4e6;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 8px #0000000d;
+}
+body[data-theme="bjorn-lunden"] .theme-switcher button {
+  min-height: 34px;
+  border-radius: 8px;
+  background: transparent;
+  color: #44474b;
+  box-shadow: none;
+}
+body[data-theme="bjorn-lunden"] .theme-switcher button:hover { background: #f0f1f2; }
+body[data-theme="bjorn-lunden"] .theme-switcher button[aria-pressed="true"] { background: #ffeaad; color: #242424; font-weight: 600; }
+body[data-theme="bjorn-lunden"] .profile-action { border-radius: 12px; background: #dedfe1; box-shadow: none; }
+body[data-theme="bjorn-lunden"] .profile-avatar { border-radius: 16px; background: #ffeaad; box-shadow: none; }
+body[data-theme="bjorn-lunden"] .profile-stats div { padding: 8px 0; border-bottom: 1px solid #e9eaec; }
+body[data-theme="bjorn-lunden"] .join-dialog::backdrop { background: #e3e4e6dd; }
+body[data-theme="bjorn-lunden"] .join-content h2 { font-size: 20px; }
+body[data-theme="bjorn-lunden"] .identity { gap: 8px; }
+body[data-theme="bjorn-lunden"] .identity input {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #e9eaec;
+  color: var(--ink);
+}
+body[data-theme="bjorn-lunden"] .identity input:focus { outline: 2px solid #a17200; outline-offset: 1px; }
+body[data-theme="bjorn-lunden"] .identity button {
+  width: 100%;
+  min-height: 42px;
+  border: 0;
+  border-radius: 10px;
+  background: #242424;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+body[data-theme="bjorn-lunden"] .identity button:disabled { opacity: .6; cursor: wait; }
+body[data-theme="bjorn-lunden"] .taskbar {
+  left: auto;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: auto;
+  height: auto;
+  padding: 6px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 2px 8px #00000014;
+}
+body[data-theme="bjorn-lunden"] .start,
+body[data-theme="bjorn-lunden"] .task,
+body[data-theme="bjorn-lunden"] .spacer { display: none; }
+body[data-theme="bjorn-lunden"] .tray { height: 28px; color: #444; box-shadow: none; }
+body[data-theme="bjorn-lunden"] .mute { color: #242424; }
+body[data-theme="bjorn-lunden"] .gull svg { shape-rendering: auto; filter: drop-shadow(0 3px 4px #00000020); }
+body[data-theme="bjorn-lunden"] .gull .body { fill: #fff; stroke: #555; }
+body[data-theme="bjorn-lunden"] .gull .wing path.top { fill: #e9eaec; stroke: #555; }
+body[data-theme="bjorn-lunden"] .gull .wing.far path.top { fill: #cfd0d2; }
+body[data-theme="bjorn-lunden"] .gull .wing path.tip { fill: #555; }
+body[data-theme="bjorn-lunden"] .gull #head path { fill: #ffb600; stroke: #555; }
+body[data-theme="bjorn-lunden"] .bubble { border: 0; border-radius: 10px; background: #ffeaad; color: #242424; box-shadow: 0 2px 8px #0000001a; }
+body[data-theme="bjorn-lunden"] .bubble::after { background: #ffeaad; border: 0; }
+
 .gull.is-shot-hidden > svg { visibility: hidden; }
 .gull.is-dissolving > svg { animation: shot-ghost 1s ease-out both; }
 .shot-effect {
@@ -324,6 +484,42 @@ body[data-theme="paper"] .bubble::after { background: #fffaf0; border-color: #66
   20%, 70% { transform: scale(1); opacity: 1; }
   100% { transform: translateY(35px) scale(.9); opacity: 0; }
 }
+
+.shot-bl-badge {
+  position: absolute;
+  left: 45px;
+  top: 20px;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: #ffb600;
+  color: #242424;
+  font: 700 28px/1 'Segoe UI', sans-serif;
+  box-shadow: 0 4px 12px #00000026;
+  animation: shot-bl-pop 1s ease-out both;
+}
+.shot-effect--bjorn-lunden i {
+  position: absolute;
+  left: 66px;
+  top: 41px;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: #ffb600;
+  animation: shot-bl-confetti 1s ease-out both;
+}
+.shot-effect--bjorn-lunden i:nth-child(2) { --dx: -55px; --dy: -35px; }
+.shot-effect--bjorn-lunden i:nth-child(3) { --dx: 55px; --dy: -35px; }
+.shot-effect--bjorn-lunden i:nth-child(4) { --dx: -55px; --dy: 35px; }
+.shot-effect--bjorn-lunden i:nth-child(5) { --dx: 55px; --dy: 35px; }
+@keyframes shot-bl-pop {
+  0% { transform: scale(.3); opacity: 0; }
+  25%, 65% { transform: scale(1); opacity: 1; }
+  100% { transform: translateY(-20px) scale(.8); opacity: 0; }
+}
+@keyframes shot-bl-confetti { to { transform: translate(var(--dx), var(--dy)) rotate(90deg); opacity: 0; } }
 
 @media (max-width: 480px) {
   body { padding-top: 168px; }

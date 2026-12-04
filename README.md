@@ -2,7 +2,7 @@
 
 Claim the button before someone else (or the seagull) takes it.
 
-Choose between Windows 95, 8-bit, Neon Night and Paper World themes. The game uses
+Choose between Windows 95, 8-bit, Neon Night, Paper World and Björn Lundén themes. The game uses
 seagull animations and the `Mine.m4a` sound; the original standalone prototypes
 remain available in `prototype/`. The selected theme is saved in the browser.
 Shooting the seagull triggers a different visual effect in each theme; reduced
@@ -54,7 +54,7 @@ frontend/
   src/
     prototype.css        Extracted Windows 95 styling
     app.css              Multiplayer layout
-    themes.css           Neon Night and Paper World themes
+    themes.css           Additional theme styling and shot effects
     main.ts              Application wiring and live state
     api.ts               HTTP client
     view.ts              DOM rendering
