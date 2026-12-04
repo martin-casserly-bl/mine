@@ -35,6 +35,9 @@ npm start
 ```
 
 The production server serves both the API and built frontend at `http://localhost:3000`.
+The deployment workflow installs production dependencies on the GitHub Actions
+Linux runner and copies them to the server; the server must have a compatible
+Linux architecture and Node.js 24 or newer to run the application.
 Set `NODE_ENV=production` when serving over HTTPS to require secure session cookies.
 Do not set it for plain HTTP local testing.
 For TLS termination, use a reverse proxy on loopback that preserves `Host` and sets

@@ -27,6 +27,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Install production dependencies
+        run: npm ci --omit=dev
+
       - name: Configure SSH
         run: |
           mkdir -p ~/.ssh
@@ -55,8 +58,14 @@ jobs:
           scp -P ${{ secrets.SSH_PORT }} package.json package-lock.json \
             ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/home/${{ secrets.SSH_USER }}/apps/mine/
 
-      - name: Install production dependencies
+      - name: Sync production dependencies
         run: |
-          ssh -p ${{ secrets.SSH_PORT }} \
-          ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
-          'cd ~/apps/mine && npm ci --omit=dev'
+          tar -cf - node_modules | ssh -p ${{ secrets.SSH_PORT }} \
+            ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} '
+              set -e
+              tmp=$(mktemp -d ~/apps/mine/.deps.XXXXXX)
+              trap '"'"'rm -rf "$tmp"'"'"' EXIT
+              tar -xf - -C "$tmp"
+              rm -rf ~/apps/mine/node_modules
+              mv "$tmp/node_modules" ~/apps/mine/node_modules
+            '
