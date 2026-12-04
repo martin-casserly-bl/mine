@@ -21,7 +21,7 @@ const gull = createSeagull(async claimId => {
     if (error instanceof RequestError && error.status === 409) return false;
     throw error;
   }
-}, () => { void audio.mine(); }, report);
+}, () => { void audio.mine(); }, () => audio.shot(), report);
 
 type Theme = 'win95' | '8bit';
 const themeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-theme-choice]'));

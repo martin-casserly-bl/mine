@@ -178,6 +178,7 @@ body[data-state="claimed"] .st::after { content: 'CLAIMED'; }
   transform-origin: 70px 45px; will-change: transform;
   --flap: .3s;                                   /* vingslagstid, ändras av JS */
 }
+.gull.is-shootable { pointer-events: auto; cursor: crosshair; }
 .gull svg { display: block; overflow: visible; shape-rendering: crispEdges; }
 .gull .body { fill: #fff; stroke: #000; stroke-width: 1.4; stroke-linejoin: round; }
 .gull .wing { transform-box: view-box; transform-origin: 62px 44px; animation: flap var(--flap) ease-in-out infinite alternate; }

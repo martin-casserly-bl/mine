@@ -4,6 +4,7 @@ import { element } from './format';
 interface Position { x: number; y: number; dir: number; rot: number }
 type Behavior = 'dive' | 'hover' | 'snatch';
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+const randomDelay = () => 2500 + Math.random() * 7500;
 const transform = (p: Position) =>
   `translate(${p.x - (70 + 60 * p.dir)}px, ${p.y - 43}px) rotate(${p.rot * p.dir}deg) scaleX(${p.dir})`;
 
@@ -54,7 +55,7 @@ function pixelRects(rows: Record<number, string>, include = (_x: number, _y: num
   return markup;
 }
 
-export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onMine: () => void, report: (error: unknown) => void) {
+export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onMine: () => void, onShot: () => void, report: (error: unknown) => void) {
   const gull = element('gull', HTMLDivElement);
   const button = element('btn', HTMLButtonElement);
   const bubble = element('bubble', HTMLDivElement);
@@ -68,6 +69,12 @@ export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onM
   let busy = false;
   let bubbleTimer: ReturnType<typeof setTimeout> | undefined;
   let generation = 0;
+  let activeAnimation: Animation | undefined;
+  let activeId: string | null = null;
+  let activeGeneration = 0;
+  let canShoot = false;
+  let shooting = false;
+  let shotFlight: Promise<void> | null = null;
 
   const place = (next: Position) => { position = next; gull.style.transform = transform(next); };
   const setTheme = (theme: 'win95' | '8bit') => {
@@ -84,18 +91,52 @@ export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onM
   };
   setTheme(document.body.dataset.theme === '8bit' ? '8bit' : 'win95');
   const fly = async (next: Position, ms: number, easing = 'ease-in-out') => {
+    if (shooting) return;
     const previous = position;
     place(next);
-    await gull.animate([{ transform: transform(previous) }, { transform: transform(next) }], {
+    const animation = gull.animate([{ transform: transform(previous) }, { transform: transform(next) }], {
       duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : ms, easing,
-    }).finished;
+    });
+    activeAnimation = animation;
+    try { await animation.finished; }
+    finally { if (activeAnimation === animation) activeAnimation = undefined; }
+  };
+  const shoot = () => {
+    if (!currentId || activeId !== currentId || activeGeneration !== generation || !busy || !canShoot || shooting || gull.style.display === 'none') return;
+    canShoot = false;
+    shooting = true;
+    gull.classList.remove('is-shootable');
+    activeAnimation?.pause();
+    const frozenTransform = getComputedStyle(gull).transform;
+    activeAnimation?.cancel();
+    gull.style.transform = frozenTransform;
+    onShot();
+
+    const id = activeId;
+    const scheduledGeneration = activeGeneration;
+    shotFlight = (async () => {
+      await wait(180);
+      if (id !== currentId || scheduledGeneration !== generation) return;
+      const fallen: Position = { x: position.x, y: innerHeight + 160, dir: position.dir, rot: position.rot + 90 };
+      const animation = gull.animate([{ transform: frozenTransform }, { transform: transform(fallen) }], {
+        duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 750,
+        easing: 'ease-in',
+      });
+      activeAnimation = animation;
+      try { await animation.finished; }
+      finally { if (activeAnimation === animation) activeAnimation = undefined; }
+      place(fallen);
+    })();
   };
   const peck = async (id: string) => {
-    if (id !== currentId) return;
+    if (id !== currentId || shooting) return;
     const head = document.getElementById('head');
     head?.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(34deg)' }, { transform: 'rotate(0deg)' }], { duration: 216 });
     await wait(90);
-    if (id !== currentId || !await cancel(id)) return;
+    if (id !== currentId || shooting || !canShoot) return;
+    canShoot = false;
+    gull.classList.remove('is-shootable');
+    if (!await cancel(id)) return;
     bubble.style.left = `${Math.min(innerWidth - 50, Math.max(50, position.x - position.dir * 55))}px`;
     bubble.style.top = `${position.y - 46}px`;
     bubble.classList.add('show');
@@ -107,6 +148,8 @@ export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onM
     if (id !== currentId || scheduledGeneration !== generation) return;
     if (busy) { timer = setTimeout(() => { void run(id, scheduledGeneration); }, 300); return; }
     busy = true;
+    activeId = id;
+    activeGeneration = scheduledGeneration;
     const rect = button.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
     const y = rect.top + 6;
@@ -114,31 +157,56 @@ export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onM
     const names: Behavior[] = ['dive', 'hover', 'snatch'];
     const behavior = names.find(name => name === requested) ?? names[Math.floor(Math.random() * names.length)];
     gull.style.display = 'block';
+    canShoot = true;
+    gull.classList.add('is-shootable');
     try {
       if (behavior === 'dive') {
         place({ x: innerWidth + 220, y: y - 320, dir: -1, rot: 18 });
-        await fly({ x, y: y - 8, dir: -1, rot: 28 }, 520, 'cubic-bezier(.55,0,.9,.55)');
-        await peck(id);
-        await fly({ x: x + 40, y: y - 70, dir: 1, rot: -10 }, 180);
+        await fly({ x: x + 150, y: y - 135, dir: -1, rot: 20 }, 900);
       } else {
         place({ x: -260, y: y - 260, dir: 1, rot: 24 });
         if (behavior === 'hover') {
-          await fly({ x: x - 40, y: y - 120, dir: 1, rot: 0 }, 950);
-          await fly({ x: x - 28, y: y - 132, dir: 1, rot: -3 }, 260);
-          await fly({ x: x - 36, y: y - 112, dir: 1, rot: 2 }, 260);
-          await wait(500);
+          await fly({ x: x - 40, y: y - 120, dir: 1, rot: 0 }, 1100);
+          await fly({ x: x - 28, y: y - 132, dir: 1, rot: -3 }, 360);
+          await fly({ x: x - 36, y: y - 112, dir: 1, rot: 2 }, 360);
+          await wait(600);
         }
-        await fly({ x, y: y - 8, dir: 1, rot: 26 }, behavior === 'hover' ? 150 : 560);
-        await peck(id);
+        await fly({ x: x + 150, y: y - 135, dir: 1, rot: -16 }, behavior === 'hover' ? 1000 : 900);
       }
-      await fly({ x: innerWidth + 260, y: y - 280, dir: 1, rot: -16 }, 850, 'ease-in');
+      const orbit: Position[] = [
+        { x, y: y - 260, dir: -1, rot: 14 },
+        { x: x - 150, y: y - 135, dir: -1, rot: 20 },
+        { x, y: y - 10, dir: 1, rot: -14 },
+        { x: x + 150, y: y - 135, dir: 1, rot: -20 },
+      ];
+      for (const point of orbit) await fly(point, 650);
+      await fly({ x, y: y - 8, dir: 1, rot: 26 }, 850);
+      await peck(id);
+      await fly({ x: innerWidth + 260, y: y - 280, dir: 1, rot: -16 }, 1100, 'ease-in');
     } catch (error) {
-      report(error);
-      if (id === currentId && scheduledGeneration === generation) {
+      if (!shooting) report(error);
+      if (!shooting && id === currentId && scheduledGeneration === generation) {
         timer = setTimeout(() => { void run(id, scheduledGeneration); }, 3000);
       }
-    } finally { gull.style.display = 'none'; busy = false; }
+    } finally {
+      if (shotFlight) {
+        try { await shotFlight; }
+        catch (error) { report(error); }
+      }
+      const wasShot = shooting;
+      gull.style.display = 'none';
+      gull.classList.remove('is-shootable');
+      busy = false;
+      canShoot = false;
+      shooting = false;
+      shotFlight = null;
+      activeId = null;
+      if (wasShot && id === currentId && scheduledGeneration === generation) {
+        timer = setTimeout(() => { void run(id, scheduledGeneration); }, randomDelay());
+      }
+    }
   };
+  gull.addEventListener('click', shoot);
   return {
     setTheme,
     update(claim: Claim | null, userId: string | undefined, serverTime: number) {
@@ -149,7 +217,7 @@ export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onM
       clearTimeout(timer);
       if (!id || !claim) return;
       const input = Number(params.get('delay') ?? NaN);
-      const delay = Number.isFinite(input) && input >= 0 ? input : 2500 + Math.random() * 7500;
+      const delay = Number.isFinite(input) && input >= 0 ? input : randomDelay();
       const scheduledGeneration = generation;
       timer = setTimeout(() => { void run(id, scheduledGeneration); }, Math.max(0, delay - (serverTime - claim.startedAt)));
     },
