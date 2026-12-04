@@ -10,6 +10,9 @@ export const ui = {
   avatarReveal: element('avatarReveal', HTMLDivElement),
   avatarRevealEmoji: element('avatarRevealEmoji', HTMLSpanElement),
   avatarRevealText: element('avatarRevealText', HTMLParagraphElement),
+  profileOpen: element('identity', HTMLButtonElement),
+  profilePanel: element('profilePanel', HTMLElement),
+  profileError: element('profileError', HTMLParagraphElement),
   time: element('time', HTMLDivElement),
 };
 
@@ -22,9 +25,21 @@ export function message(text: string, error = false): void {
 export function renderIdentity(user: User | null): void {
   if (user && ui.joinDialog.open) ui.joinDialog.close();
   else if (!user && !ui.joinDialog.open) ui.joinDialog.showModal();
-  const identity = element('identity', HTMLParagraphElement);
-  identity.hidden = user === null;
-  identity.textContent = user ? `${AVATARS[user.avatar].emoji} Playing as ${user.username}` : '';
+  ui.profileOpen.hidden = user === null;
+  element('identityAvatar', HTMLSpanElement).textContent = user ? AVATARS[user.avatar].emoji : '';
+  ui.profileOpen.setAttribute('aria-label', user ? `View profile for ${user.username}` : 'View profile');
+  ui.profileOpen.title = user ? `View profile for ${user.username}` : 'View profile';
+}
+
+export function renderProfile(user: User): void {
+  const avatar = AVATARS[user.avatar];
+  element('profileAvatar', HTMLSpanElement).textContent = avatar.emoji;
+  element('profileTitle', HTMLHeadingElement).textContent = user.username;
+  element('profileCreature', HTMLParagraphElement).textContent = avatar.name;
+  element('profileClicks', HTMLElement).textContent = String(user.numberOfClicks);
+  element('profileTotal', HTMLElement).textContent = formatTime(user.totalTimeClaimed);
+  element('profileAverage', HTMLElement).textContent = user.numberOfClicks
+    ? formatTime(user.totalTimeClaimed / user.numberOfClicks) : '--:--:--.--';
 }
 
 export function renderConnection(online: boolean, user: User | null, pending: boolean, claimed: boolean): void {

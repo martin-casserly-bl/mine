@@ -5,6 +5,8 @@ Claim the button before someone else (or the seagull) takes it.
 Choose between Windows 95, 8-bit, Neon Night and Paper World themes. The game uses
 seagull animations and the `Mine.m4a` sound; the original standalone prototypes
 remain available in `prototype/`. The selected theme is saved in the browser.
+Shooting the seagull triggers a different visual effect in each theme; reduced
+motion keeps the effect brief and static.
 
 ## Run locally
 
@@ -22,6 +24,9 @@ New users choose a username in a dialog before joining the game and receive a
 random shellfish avatar that is retained with their account. Existing sessions
 enter directly. Usernames are unique (ASCII case-insensitive),
 1-24 characters, and allow letters, numbers, spaces, underscores and hyphens.
+Select your avatar in the upper-right corner to show or hide your profile beside
+the game. It shows completed claims, total claimed time and average claim duration.
+These statistics update when a claim ends.
 
 ```sh
 npm test

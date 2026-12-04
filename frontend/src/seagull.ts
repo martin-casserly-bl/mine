@@ -73,6 +73,8 @@ export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onM
   const bubble = element('bubble', HTMLDivElement);
   const svg = gull.querySelector('svg');
   if (!svg) throw new Error('Missing seagull artwork.');
+  const sky = gull.parentElement;
+  if (!sky) throw new Error('Missing seagull animation layer.');
   const originalArtwork = svg.innerHTML;
   const params = new URLSearchParams(location.search);
   let position: Position = { x: -300, y: -300, dir: 1, rot: 0 };
@@ -87,9 +89,11 @@ export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onM
   let canShoot = false;
   let shooting = false;
   let shotFlight: Promise<void> | null = null;
+  let currentTheme: Theme = 'win95';
 
   const place = (next: Position) => { position = next; gull.style.transform = transform(next); };
   const setTheme = (theme: Theme) => {
+    currentTheme = theme;
     if (theme === '8bit') {
       svg.setAttribute('viewBox', '0 0 28 18');
       svg.innerHTML = `<g>${pixelRects(pixelBody, (x, y) => !(x >= 19 && y <= 9))}</g>` +
@@ -124,20 +128,39 @@ export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onM
     gull.style.transform = frozenTransform;
     onShot();
 
-    const id = activeId;
-    const scheduledGeneration = activeGeneration;
+    const theme = currentTheme;
+    const bounds = gull.getBoundingClientRect();
+    const effect = document.createElement('div');
+    effect.className = `shot-effect shot-effect--${theme}`;
+    effect.setAttribute('aria-hidden', 'true');
+    effect.style.left = `${bounds.left + bounds.width / 2}px`;
+    effect.style.top = `${bounds.top + bounds.height / 2}px`;
+    if (theme === 'paper') {
+      for (const half of ['left', 'right']) {
+        const piece = svg.cloneNode(true);
+        if (!(piece instanceof SVGElement)) throw new Error('Invalid seagull artwork.');
+        piece.removeAttribute('id');
+        piece.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+        piece.classList.add('shot-paper-piece', `shot-paper-piece--${half}`);
+        effect.append(piece);
+      }
+      effect.insertAdjacentHTML('beforeend', '<i class="shot-paper-scrap"></i><i class="shot-paper-scrap"></i><i class="shot-paper-scrap"></i>');
+    } else if (theme === '8bit') {
+      effect.innerHTML = '<div class="shot-pixel-burst"></div><i></i><i></i><i></i><i></i><i></i><i></i>';
+    } else if (theme === 'neon') {
+      effect.innerHTML = '<i></i><i></i><i></i><i></i><i></i>';
+    } else {
+      effect.innerHTML = '<div class="shot-win-window"><div class="shot-win-title">GULL.EXE <span>×</span></div><div class="shot-win-message"><b>!</b><span>Not responding</span></div></div>';
+    }
+    gull.classList.add(theme === 'neon' ? 'is-dissolving' : 'is-shot-hidden');
+    sky.append(effect);
     shotFlight = (async () => {
-      await wait(180);
-      if (id !== currentId || scheduledGeneration !== generation) return;
-      const fallen: Position = { x: position.x, y: innerHeight + 160, dir: position.dir, rot: position.rot + 90 };
-      const animation = gull.animate([{ transform: frozenTransform }, { transform: transform(fallen) }], {
-        duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 750,
-        easing: 'ease-in',
-      });
-      activeAnimation = animation;
-      try { await animation.finished; }
-      finally { if (activeAnimation === animation) activeAnimation = undefined; }
-      place(fallen);
+      try {
+        await wait(matchMedia('(prefers-reduced-motion: reduce)').matches ? 120 : 1000);
+      } finally {
+        effect.remove();
+        gull.classList.remove('is-shot-hidden', 'is-dissolving');
+      }
     })();
   };
   const peck = async (id: string) => {

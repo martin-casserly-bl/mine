@@ -3,7 +3,7 @@ import { request, RequestError } from './api';
 import { createAudio } from './audio';
 import { element, formatTime } from './format';
 import { createSeagull, type Theme } from './seagull';
-import { message, renderConnection, renderIdentity, renderSnapshot, ui } from './view';
+import { message, renderConnection, renderIdentity, renderProfile, renderSnapshot, ui } from './view';
 
 let user: User | null = null;
 let snapshot: Snapshot | null = null;
@@ -11,6 +11,7 @@ let receivedAt = performance.now();
 let online = false;
 let pending = false;
 let joining = false;
+let profileRequest = 0;
 const audio = createAudio();
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 const report = (error: unknown) => message(error instanceof Error ? error.message : 'An unexpected error occurred.', true);
@@ -55,12 +56,54 @@ for (const button of themeButtons) {
 
 function apply(next: Snapshot): void {
   if (snapshot && (next.revision < snapshot.revision || (next.revision === snapshot.revision && next.serverTime < snapshot.serverTime))) return;
+  const changed = snapshot?.revision !== next.revision;
   snapshot = next;
   receivedAt = performance.now();
   renderSnapshot(next);
   gull.update(next.claim, user?.id, next.serverTime);
   connection();
+  if (changed && !ui.profilePanel.hidden) void refreshProfile();
 }
+
+function setProfileVisible(visible: boolean): void {
+  ui.profilePanel.hidden = !visible;
+  ui.profileOpen.setAttribute('aria-expanded', String(visible));
+  if (!visible) profileRequest++;
+}
+
+async function refreshProfile(): Promise<void> {
+  const currentRequest = ++profileRequest;
+  try {
+    const result = await request<{ user: User | null }>('/me');
+    if (currentRequest !== profileRequest || ui.profilePanel.hidden) return;
+    user = result.user;
+    if (!user) {
+      setProfileVisible(false);
+      renderIdentity(null);
+      ui.joinError.textContent = 'Your session has expired. Choose a username to join.';
+      connection();
+      return;
+    }
+    ui.profileError.textContent = '';
+    renderIdentity(user);
+    renderProfile(user);
+  } catch (error) {
+    if (currentRequest !== profileRequest || ui.profilePanel.hidden) return;
+    ui.profileError.textContent = error instanceof Error ? error.message : 'Could not refresh your profile.';
+  }
+}
+
+ui.profileOpen.addEventListener('click', () => {
+  if (!user) return;
+  if (!ui.profilePanel.hidden) {
+    setProfileVisible(false);
+    return;
+  }
+  renderProfile(user);
+  ui.profileError.textContent = '';
+  setProfileVisible(true);
+  void refreshProfile();
+});
 
 ui.joinDialog.addEventListener('cancel', event => event.preventDefault());
 
@@ -123,6 +166,7 @@ ui.button.addEventListener('click', () => {
   }).catch(error => {
     if (error instanceof RequestError && error.status === 401) {
       user = null;
+      setProfileVisible(false);
       renderIdentity(null);
       element('joinError', HTMLParagraphElement).textContent = error.message;
     }

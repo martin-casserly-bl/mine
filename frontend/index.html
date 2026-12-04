@@ -22,6 +22,10 @@
   <button type="button" data-theme-choice="paper" aria-pressed="false">Paper World</button>
 </nav>
 
+<button id="identity" class="profile-open profile-action" type="button" aria-controls="profilePanel" aria-expanded="false" hidden>
+  <span id="identityAvatar" class="profile-open__avatar" aria-hidden="true"></span>
+</button>
+
 <dialog id="joinDialog" class="join-dialog raised" aria-labelledby="joinTitle" aria-describedby="joinHint">
   <div class="titlebar"><span class="icon">U</span><span class="title">Unclaimed.exe</span></div>
   <div class="join-content">
@@ -49,7 +53,6 @@
     </div>
     <div class="menubar"><span>File</span><span>Edit</span><span>View</span><span>Help</span></div>
     <div class="content">
-      <p id="identity" hidden></p>
       <p id="message" role="status" aria-live="polite">Connecting...</p>
       <div class="timefield">
         <div class="eyebrow">Time claimed:</div>
@@ -92,6 +95,27 @@
       <thead><tr><th scope="col">User</th><th scope="col">Clicks</th><th scope="col">Time claimed</th></tr></thead>
       <tbody id="leaderboard"></tbody>
     </table>
+  </div>
+</aside>
+
+<aside id="profilePanel" class="window panel raised" aria-label="Player profile" hidden>
+  <div class="titlebar"><span class="icon">U</span><span class="title">Player Profile</span></div>
+  <div class="profile-content">
+    <div class="profile-heading">
+      <span id="profileAvatar" class="profile-avatar" aria-hidden="true"></span>
+      <div>
+        <h2 id="profileTitle"></h2>
+        <p id="profileCreature" class="profile-creature"></p>
+      </div>
+    </div>
+    <h3>Player stats</h3>
+    <dl class="profile-stats">
+      <div><dt>Completed claims</dt><dd id="profileClicks"></dd></div>
+      <div><dt>Total time claimed</dt><dd id="profileTotal"></dd></div>
+      <div><dt>Average claim</dt><dd id="profileAverage"></dd></div>
+    </dl>
+    <p class="profile-note">Stats update when the seagull ends a claim.</p>
+    <p id="profileError" role="alert"></p>
   </div>
 </aside>
 
