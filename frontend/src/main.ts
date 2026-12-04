@@ -2,7 +2,7 @@ import type { Snapshot, User } from '../../shared/types';
 import { request, RequestError } from './api';
 import { createAudio } from './audio';
 import { element, formatTime } from './format';
-import { createSeagull } from './seagull';
+import { createSeagull, type Theme } from './seagull';
 import { message, renderConnection, renderIdentity, renderSnapshot, ui } from './view';
 
 let user: User | null = null;
@@ -23,7 +23,10 @@ const gull = createSeagull(async claimId => {
   }
 }, () => { void audio.mine(); }, () => audio.shot(), report);
 
-type Theme = 'win95' | '8bit';
+function isTheme(value: string | null | undefined): value is Theme {
+  return value === 'win95' || value === '8bit' || value === 'neon' || value === 'paper';
+}
+
 const themeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-theme-choice]'));
 function selectTheme(theme: Theme, save = true): void {
   document.body.dataset.theme = theme;
@@ -40,11 +43,11 @@ function selectTheme(theme: Theme, save = true): void {
 let savedTheme: string | null = null;
 try { savedTheme = localStorage.getItem('unclaimed.theme'); }
 catch { console.warn('Theme preference storage is unavailable.'); }
-selectTheme(savedTheme === '8bit' ? '8bit' : 'win95', false);
+selectTheme(isTheme(savedTheme) ? savedTheme : 'win95', false);
 for (const button of themeButtons) {
   button.addEventListener('click', () => {
     const theme = button.dataset.themeChoice;
-    if (theme === 'win95' || theme === '8bit') selectTheme(theme);
+    if (isTheme(theme)) selectTheme(theme);
   });
 }
 

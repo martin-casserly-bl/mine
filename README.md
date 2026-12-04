@@ -2,9 +2,9 @@
 
 Claim the button before someone else (or the seagull) takes it.
 
-The application uses the latest Windows 95 design from `prototype/seagull-win95.html`,
-including its seagull animations and `Mine.m4a` sound. The original prototypes,
-including the alternative 8-bit design, remain unchanged.
+Choose between Windows 95, 8-bit, Neon Night and Paper World themes. The game uses
+seagull animations and the `Mine.m4a` sound; the original standalone prototypes
+remain available in `prototype/`. The selected theme is saved in the browser.
 
 ## Run locally
 
@@ -48,6 +48,7 @@ frontend/
   src/
     prototype.css        Extracted Windows 95 styling
     app.css              Multiplayer layout
+    themes.css           Neon Night and Paper World themes
     main.ts              Application wiring and live state
     api.ts               HTTP client
     view.ts              DOM rendering

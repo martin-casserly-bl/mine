@@ -2,6 +2,7 @@ import type { Claim } from '../../shared/types';
 import { element } from './format';
 
 interface Position { x: number; y: number; dir: number; rot: number }
+export type Theme = 'win95' | '8bit' | 'neon' | 'paper';
 type Behavior = 'dive' | 'hover' | 'snatch';
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 const randomDelay = () => 2500 + Math.random() * 7500;
@@ -38,6 +39,17 @@ const pixelWingDown: Record<number, string> = {
   14: '.GGGGGGGG...................',
   15: 'KKK.........................',
 };
+const paperArtwork = `
+  <path class="body" d="M7 37 L36 48 L65 37 L101 36 L130 43 L102 52 L76 63 L39 59 Z"/>
+  <path class="paper-crease" d="M7 37 L39 59 L65 37 M39 59 L76 63 L101 36"/>
+  <g class="wing far"><path class="top" d="M62 47 L31 10 L12 6 L38 43 Z"/></g>
+  <g class="wing near"><path class="top" d="M62 47 L30 5 L20 27 L40 54 Z"/>
+    <path class="paper-crease" d="M30 5 L40 54 L20 27"/></g>
+  <g id="head">
+    <path class="body" d="M88 37 L103 27 L116 38 L130 43 L113 48 L101 52 Z"/>
+    <path class="paper-crease" d="M103 27 L101 52 L116 38"/>
+    <circle cx="107" cy="37" r="1.8" fill="#584936"/>
+  </g>`;
 
 function pixelRects(rows: Record<number, string>, include = (_x: number, _y: number) => true): string {
   let markup = '';
@@ -77,7 +89,7 @@ export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onM
   let shotFlight: Promise<void> | null = null;
 
   const place = (next: Position) => { position = next; gull.style.transform = transform(next); };
-  const setTheme = (theme: 'win95' | '8bit') => {
+  const setTheme = (theme: Theme) => {
     if (theme === '8bit') {
       svg.setAttribute('viewBox', '0 0 28 18');
       svg.innerHTML = `<g>${pixelRects(pixelBody, (x, y) => !(x >= 19 && y <= 9))}</g>` +
@@ -86,7 +98,7 @@ export function createSeagull(cancel: (claimId: string) => Promise<boolean>, onM
         `<g id="head">${pixelRects(pixelBody, (x, y) => x >= 19 && y <= 9)}</g>`;
     } else {
       svg.setAttribute('viewBox', '0 0 140 90');
-      svg.innerHTML = originalArtwork;
+      svg.innerHTML = theme === 'paper' ? paperArtwork : originalArtwork;
     }
   };
   setTheme(document.body.dataset.theme === '8bit' ? '8bit' : 'win95');
