@@ -28,7 +28,7 @@ export function createApp(store: Store, secureCookies = false) {
     });
   });
   app.use('/api', (_req, res, next) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'no-store, no-transform');
     next();
   });
   app.use('/api', (req, _res, next) => {
